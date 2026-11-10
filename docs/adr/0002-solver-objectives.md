@@ -5,8 +5,9 @@ Status: accepted for synthetic engineering.
 Use highspy 1.15.1 (MIT), one solver thread, fixed seed, explicit wall-time budget.
 No pitch performance numbers are acceptance thresholds or generated results.
 The first objective preserves verified contractual/frozen obligations and minimises
-unassigned units; the second minimises weighted lateness, handling and churn at the
-best first-stage assignment count. Solver bounds and status must disclose incomplete
+unassigned units; the second minimises weighted lateness, handling, churn and the
+explicit policy escalation penalty multiplied by each unassigned unit's service
+weight, at the best first-stage assignment count. Solver bounds and status must disclose incomplete
 optimality at either stage. A contractually impossible instance escalates and cannot
 be approved. Do not label an all-unassigned answer as a successful recovery.
 

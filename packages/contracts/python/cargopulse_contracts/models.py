@@ -58,7 +58,7 @@ class EvidenceTier(StrEnum):
 
 
 class GateResult(StrEnum):
-    PASS = "PASS"
+    PASS = "PASS"  # noqa: S105 - safety-gate outcome, not a credential.
     FAIL = "FAIL"
     UNKNOWN = "UNKNOWN"
 

@@ -1,4 +1,5 @@
 """Local grants, revocable sessions, OIDC code/PKCE and append-only audit."""
+
 import hashlib
 import secrets
 from datetime import timedelta
@@ -12,9 +13,9 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
-from .db import aware, scope, utcnow
+from .db import aware, lock_tenant, scope, utcnow
 from .runtime_tables import OIDCFlow
-from .tables import AuditRow, Identity, SessionRow, Tenant
+from .tables import AuditRow, Identity, SessionRow
 
 
 class AppError(Exception):
@@ -30,13 +31,25 @@ def digest(value):
 def audit(db, tenant, actor, action, resource, outcome, correlation, details=""):
     scope(db, tenant)
     # Serialise the per-tenant hash chain, including the empty initial chain.
-    db.scalar(select(Tenant).where(Tenant.id == tenant).with_for_update())
-    previous = db.scalar(select(AuditRow).where(AuditRow.tenant_id == tenant)
-                         .order_by(AuditRow.occurred_at.desc(), AuditRow.id.desc()).limit(1))
-    event = dict(id=str(uuid4()), tenant_id=tenant, occurred_at=utcnow(), actor=actor,
-                 action=action[:100], resource_id=str(resource)[:100], outcome=outcome,
-                 correlation_id=correlation, previous_hash=previous.event_hash if previous else "",
-                 details=details[:2000])
+    lock_tenant(db, tenant)
+    previous = db.scalar(
+        select(AuditRow)
+        .where(AuditRow.tenant_id == tenant)
+        .order_by(AuditRow.occurred_at.desc(), AuditRow.id.desc())
+        .limit(1)
+    )
+    event = dict(
+        id=str(uuid4()),
+        tenant_id=tenant,
+        occurred_at=utcnow(),
+        actor=actor,
+        action=action[:100],
+        resource_id=str(resource)[:100],
+        outcome=outcome,
+        correlation_id=correlation,
+        previous_hash=previous.event_hash if previous else "",
+        details=details[:2000],
+    )
     event["event_hash"] = canonical_hash({**event, "occurred_at": event["occurred_at"].isoformat()})
     row = AuditRow(**event)
     db.add(row)
@@ -45,21 +58,42 @@ def audit(db, tenant, actor, action, resource, outcome, correlation, details="")
 
 
 def session_cookie(response, token, settings):
-    response.set_cookie("cp_session", token, httponly=True,
-                        secure=settings.environment != "development", samesite="lax",
-                        max_age=settings.session_seconds, path="/")
+    response.set_cookie(
+        "cp_session",
+        token,
+        httponly=True,
+        secure=settings.environment != "development",
+        samesite="lax",
+        max_age=settings.session_seconds,
+        path="/",
+    )
 
 
 def create_session(db, identity, mode, response, settings):
     secret, csrf = secrets.token_urlsafe(40), secrets.token_urlsafe(32)
-    db.add(SessionRow(tenant_id=identity.tenant_id, identity_id=identity.id,
-                      token_hash=digest(secret), csrf_hash=digest(csrf),
-                      expires_at=utcnow() + timedelta(seconds=settings.session_seconds), auth_mode=mode))
+    db.add(
+        SessionRow(
+            tenant_id=identity.tenant_id,
+            identity_id=identity.id,
+            token_hash=digest(secret),
+            csrf_hash=digest(csrf),
+            expires_at=utcnow() + timedelta(seconds=settings.session_seconds),
+            auth_mode=mode,
+        )
+    )
     session_cookie(response, identity.tenant_id + "." + secret, settings)
-    response.set_cookie("cp_csrf", csrf, secure=settings.environment != "development",
-                        httponly=False, samesite="strict", path="/", max_age=settings.session_seconds)
-    return Principal(subject=identity.subject, tenant_id=identity.tenant_id,
-                     roles=identity.roles, auth_mode=mode)
+    response.set_cookie(
+        "cp_csrf",
+        csrf,
+        secure=settings.environment != "development",
+        httponly=False,
+        samesite="strict",
+        path="/",
+        max_age=settings.session_seconds,
+    )
+    return Principal(
+        subject=identity.subject, tenant_id=identity.tenant_id, roles=identity.roles, auth_mode=mode
+    )
 
 
 def authenticate(request: Request, db):
@@ -67,20 +101,28 @@ def authenticate(request: Request, db):
     try:
         tenant, secret = token.split(".", 1)
         from uuid import UUID
+
         tenant = str(UUID(tenant))
     except (ValueError, AttributeError):
         raise AppError(401, "UNAUTHENTICATED", "A valid server session is required") from None
     scope(db, tenant)
-    row = db.scalar(select(SessionRow).where(SessionRow.tenant_id == tenant,
-                                             SessionRow.token_hash == digest(secret)))
+    row = db.scalar(
+        select(SessionRow).where(
+            SessionRow.tenant_id == tenant, SessionRow.token_hash == digest(secret)
+        )
+    )
     if not row or aware(row.expires_at) <= utcnow():
         raise AppError(401, "UNAUTHENTICATED", "Session is expired or revoked")
-    identity = db.scalar(select(Identity).where(Identity.tenant_id == tenant,
-                                               Identity.id == row.identity_id, Identity.enabled.is_(True)))
+    identity = db.scalar(
+        select(Identity).where(
+            Identity.tenant_id == tenant, Identity.id == row.identity_id, Identity.enabled.is_(True)
+        )
+    )
     if not identity:
         raise AppError(401, "UNAUTHENTICATED", "Identity is no longer enabled")
-    principal = Principal(subject=identity.subject, tenant_id=tenant,
-                          roles=identity.roles, auth_mode=row.auth_mode)
+    principal = Principal(
+        subject=identity.subject, tenant_id=tenant, roles=identity.roles, auth_mode=row.auth_mode
+    )
     request.state.principal, request.state.session = principal, row
     return principal
 
@@ -90,7 +132,9 @@ def csrf_guard(request, row):
     origin = request.headers.get("origin", "")
     token = request.headers.get("x-csrf-token", "")
     if origin != settings.app_base_url:
-        raise AppError(403, "ORIGIN_REJECTED", "Mutation Origin must match the configured application")
+        raise AppError(
+            403, "ORIGIN_REJECTED", "Mutation Origin must match the configured application"
+        )
     if not token or not secrets.compare_digest(digest(token), row.csrf_hash):
         raise AppError(403, "CSRF_REJECTED", "A current CSRF token is required")
 
@@ -120,25 +164,54 @@ def oidc_login(request, db):
     metadata = oidc_metadata(settings)
     state, nonce, verifier, binding = (secrets.token_urlsafe(40) for _ in range(4))
     import base64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    db.add(OIDCFlow(state_hash=digest(state), nonce=nonce, verifier=verifier,
-                    browser_hash=digest(binding), expires_at=utcnow() + timedelta(minutes=5)))
-    query = dict(response_type="code", scope="openid", client_id=settings.oidc_client_id,
-                 redirect_uri=settings.oidc_redirect_uri, state=state, nonce=nonce,
-                 code_challenge=challenge, code_challenge_method="S256")
+
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    )
+    db.add(
+        OIDCFlow(
+            state_hash=digest(state),
+            nonce=nonce,
+            verifier=verifier,
+            browser_hash=digest(binding),
+            expires_at=utcnow() + timedelta(minutes=5),
+        )
+    )
+    query = dict(
+        response_type="code",
+        scope="openid",
+        client_id=settings.oidc_client_id,
+        redirect_uri=settings.oidc_redirect_uri,
+        state=state,
+        nonce=nonce,
+        code_challenge=challenge,
+        code_challenge_method="S256",
+    )
     if settings.oidc_required_acr:
         query["acr_values"] = settings.oidc_required_acr
     response = RedirectResponse(metadata["authorization_endpoint"] + "?" + urlencode(query), 302)
-    response.set_cookie("cp_oidc_binding", binding, httponly=True, secure=True,
-                        samesite="lax", max_age=300, path="/api/v1/auth/callback")
+    response.set_cookie(
+        "cp_oidc_binding",
+        binding,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=300,
+        path="/api/v1/auth/callback",
+    )
     return response
 
 
 def oidc_callback(request, db, code, state):
     settings = request.app.state.settings
     flow = db.scalar(select(OIDCFlow).where(OIDCFlow.state_hash == digest(state)).with_for_update())
-    if (not flow or aware(flow.expires_at) <= utcnow() or not secrets.compare_digest(
-            flow.browser_hash, digest(request.cookies.get("cp_oidc_binding", "")))):
+    if (
+        not flow
+        or aware(flow.expires_at) <= utcnow()
+        or not secrets.compare_digest(
+            flow.browser_hash, digest(request.cookies.get("cp_oidc_binding", ""))
+        )
+    ):
         raise AppError(401, "OIDC_STATE_INVALID", "OIDC state or browser binding is invalid")
     verifier, nonce = flow.verifier, flow.nonce
     db.delete(flow)
@@ -146,35 +219,60 @@ def oidc_callback(request, db, code, state):
     metadata = oidc_metadata(settings)
     try:
         with httpx.Client(timeout=10, follow_redirects=False) as client:
-            result = client.post(metadata["token_endpoint"], data=dict(
-                grant_type="authorization_code", code=code, redirect_uri=settings.oidc_redirect_uri,
-                client_id=settings.oidc_client_id, code_verifier=verifier),
+            result = client.post(
+                metadata["token_endpoint"],
+                data=dict(
+                    grant_type="authorization_code",
+                    code=code,
+                    redirect_uri=settings.oidc_redirect_uri,
+                    client_id=settings.oidc_client_id,
+                    code_verifier=verifier,
+                ),
                 auth=(settings.oidc_client_id, settings.oidc_client_secret)
-                if settings.oidc_client_secret else None)
+                if settings.oidc_client_secret
+                else None,
+            )
             result.raise_for_status()
             token = result.json()["id_token"]
         # PyJWKClient refreshes its cache when an unknown key id is encountered.
         key = jwt.PyJWKClient(metadata["jwks_uri"], timeout=10).get_signing_key_from_jwt(token)
-        claims = jwt.decode(token, key.key, algorithms=["RS256", "ES256"],
-                            audience=settings.oidc_client_id, issuer=settings.oidc_issuer,
-                            options={"require": ["iss", "aud", "sub", "exp", "iat", "nonce"]})
+        claims = jwt.decode(
+            token,
+            key.key,
+            algorithms=["RS256", "ES256"],
+            audience=settings.oidc_client_id,
+            issuer=settings.oidc_issuer,
+            options={"require": ["iss", "aud", "sub", "exp", "iat", "nonce"]},
+        )
         if not secrets.compare_digest(claims["nonce"], nonce):
             raise ValueError("nonce")
-        if (isinstance(claims["aud"], list) and len(claims["aud"]) > 1
-                and claims.get("azp") != settings.oidc_client_id):
+        if (
+            isinstance(claims["aud"], list)
+            and len(claims["aud"]) > 1
+            and claims.get("azp") != settings.oidc_client_id
+        ):
             raise ValueError("azp")
         # The deployment selects the tenant; no role or tenant comes from token claims.
         import os
+
         tenant = os.environ.get("OIDC_TENANT_ID", "")
         scope(db, tenant)
-        identity = db.scalar(select(Identity).where(Identity.tenant_id == tenant,
-            Identity.issuer == settings.oidc_issuer, Identity.subject == claims["sub"],
-            Identity.enabled.is_(True)))
+        identity = db.scalar(
+            select(Identity).where(
+                Identity.tenant_id == tenant,
+                Identity.issuer == settings.oidc_issuer,
+                Identity.subject == claims["sub"],
+                Identity.enabled.is_(True),
+            )
+        )
         if not identity:
-            raise AppError(403, "IDENTITY_NOT_PROVISIONED", "No approved local identity grant exists")
+            raise AppError(
+                403, "IDENTITY_NOT_PROVISIONED", "No approved local identity grant exists"
+            )
         privileged = {"controller", "manager", "data_steward", "tenant_admin"}
         if privileged.intersection(identity.roles) and (
-                not settings.oidc_required_acr or claims.get("acr") != settings.oidc_required_acr):
+            not settings.oidc_required_acr or claims.get("acr") != settings.oidc_required_acr
+        ):
             raise AppError(403, "MFA_REQUIRED", "The configured privileged MFA context is required")
     except AppError:
         raise
@@ -182,7 +280,14 @@ def oidc_callback(request, db, code, state):
         raise AppError(401, "OIDC_TOKEN_INVALID", "OIDC token validation failed") from None
     response = RedirectResponse(settings.app_base_url + "/", 302)
     principal = create_session(db, identity, "oidc", response, settings)
-    audit(db, identity.tenant_id, principal.subject, "auth.login", identity.id, "SUCCESS",
-          request.state.correlation_id)
+    audit(
+        db,
+        identity.tenant_id,
+        principal.subject,
+        "auth.login",
+        identity.id,
+        "SUCCESS",
+        request.state.correlation_id,
+    )
     response.delete_cookie("cp_oidc_binding", path="/api/v1/auth/callback")
     return response

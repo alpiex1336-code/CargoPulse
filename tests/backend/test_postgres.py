@@ -2,6 +2,7 @@
 
 The database must be an isolated, migrated synthetic test database, never production.
 """
+
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -31,9 +32,14 @@ def pg(tmp_path):
     owner = create_engine(url.replace("cargopulse_app@", "cargopulse@"))
     with owner.begin() as db:
         db.execute(text("TRUNCATE tenants, oidc_flows RESTART IDENTITY CASCADE"))
-    settings = Settings(environment="development", development_auth=True,
-        database_url=url, object_root=str(tmp_path), app_base_url="http://testserver",
-        redis_url="redis://127.0.0.1:56379/0")
+    settings = Settings(
+        environment="development",
+        development_auth=True,
+        database_url=url,
+        object_root=str(tmp_path),
+        app_base_url="http://testserver",
+        redis_url="redis://127.0.0.1:56379/0",
+    )
     with TestClient(create_app(settings)) as client:
         yield client, owner
     owner.dispose()
@@ -43,7 +49,11 @@ def test_nonowner_rls_and_immutable_history(pg):
     client, owner = pg
     record, _ = scenario(client)
     with client.app.state.factory() as db:
-        role = db.execute(text("SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
+        role = db.execute(
+            text(
+                "SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname=current_user"
+            )
+        ).one()
         assert role[0] == "cargopulse_app" and not role[1] and not role[2]
         assert not list(db.scalars(select(SnapshotRow)))  # No tenant context means no rows.
         scope(db, TENANT_B)
@@ -52,16 +62,48 @@ def test_nonowner_rls_and_immutable_history(pg):
         snapshot = db.scalar(select(SnapshotRow))
         assert snapshot is not None
         with pytest.raises(DBAPIError):
-            db.execute(text("UPDATE snapshots SET content_hash=repeat('f',64) WHERE id=:id"), {"id": snapshot.id})
+            db.execute(
+                text("UPDATE snapshots SET content_hash=repeat('f',64) WHERE id=:id"),
+                {"id": snapshot.id},
+            )
         db.rollback()
     with owner.begin() as db:
         with pytest.raises(DBAPIError):
             db.execute(text("UPDATE audit_events SET outcome='TAMPERED'"))
     with owner.begin() as db:
         with pytest.raises(DBAPIError):
-            db.execute(text("UPDATE scenarios SET version=version+1 WHERE id=:id"), {"id": record["id"]})
+            db.execute(
+                text("UPDATE scenarios SET version=version+1 WHERE id=:id"), {"id": record["id"]}
+            )
     login(client, "controller-b")
     assert client.get(f"/api/v1/scenarios/{record['id']}").status_code == 404
+
+
+def test_commands_and_worker_do_not_need_tenant_directory_update(pg):
+    """Deployment grants keep the tenant/identity directory read-only to the app."""
+    client, owner = pg
+    with owner.begin() as db:
+        db.execute(text("REVOKE INSERT, UPDATE, DELETE ON tenants, identities FROM cargopulse_app"))
+    try:
+        record, _ = scenario(client)
+        job = post(
+            client,
+            f"/scenarios/{record['id']}/solve",
+            {"max_wall_seconds": 10, "compare_baselines": False},
+            "readonly-directory",
+            record["etag"],
+        ).json()
+        assert process_one(client.app.state.factory, "readonly-directory-worker")
+        result = client.get(f"/api/v1/jobs/{job['id']}")
+        assert result.json()["status"] == "COMPLETED", result.text
+    finally:
+        with owner.begin() as db:
+            # Other test fixtures deliberately re-seed their isolated database.
+            db.execute(
+                text(
+                    "GRANT SELECT, INSERT, UPDATE, DELETE ON tenants, identities TO cargopulse_app"
+                )
+            )
 
 
 def test_durable_jobs_broker_loss_and_expired_lease(pg):
@@ -81,7 +123,9 @@ def test_durable_jobs_broker_loss_and_expired_lease(pg):
         scope(db, TENANT_A)
         row = db.scalar(select(JobRow).where(JobRow.tenant_id == TENANT_A, JobRow.id == job["id"]))
         assert row.attempt == 2 and row.lease_owner == "replacement-worker"
-        assert db.scalar(select(OutboxRow).where(OutboxRow.tenant_id == TENANT_A)).published_at is None
+        assert (
+            db.scalar(select(OutboxRow).where(OutboxRow.tenant_id == TENANT_A)).published_at is None
+        )
 
 
 def test_live_worker_approval_race_and_exports(pg):
@@ -93,6 +137,7 @@ def test_live_worker_approval_race_and_exports(pg):
     # The broker is not read by process_one. Losing every Redis hint cannot lose this job.
     publish_hints(client.app.state.factory, "redis://127.0.0.1:56379/0")
     import redis
+
     broker = redis.Redis.from_url("redis://127.0.0.1:56379/0")
     assert job["id"].encode() in broker.lrange("cargopulse:solve:hints", 0, -1)
     broker.lrem("cargopulse:solve:hints", 0, job["id"])
@@ -107,19 +152,29 @@ def test_live_worker_approval_race_and_exports(pg):
     with client.app.state.factory() as db:
         scope(db, TENANT_A)
         with pytest.raises(DBAPIError):
-            db.execute(text("UPDATE solution_plans SET plan_hash=repeat('f',64) WHERE id=:id"), {"id": plan["id"]})
+            db.execute(
+                text("UPDATE solution_plans SET plan_hash=repeat('f',64) WHERE id=:id"),
+                {"id": plan["id"]},
+            )
         db.rollback()
     alternatives = client.get(f"/api/v1/plans/{plan['id']}/alternatives")
     assert len(alternatives.json()["items"]) == 2
     barrier = threading.Barrier(2)
-    body = {"action": "APPROVE_IN_APP", "reason_code": "REVIEWED_SYNTHETIC", "comment": "Reviewed synthetic plan",
-            "expected_snapshot_hash": record["snapshot_hash"], "expected_plan_hash": plan["plan_hash"]}
+    body = {
+        "action": "APPROVE_IN_APP",
+        "reason_code": "REVIEWED_SYNTHETIC",
+        "comment": "Reviewed synthetic plan",
+        "expected_snapshot_hash": record["snapshot_hash"],
+        "expected_plan_hash": plan["plan_hash"],
+    }
+
     def approve(index):
         # Separate HTTP clients/sessions/controllers exercise actual concurrent DB transactions.
         actor = TestClient(client.app)
         login(actor, "controller" if index == 1 else "manager")
         barrier.wait(timeout=10)
         return post(actor, f"/plans/{plan['id']}/decisions", body, f"race-{index}", plan["etag"])
+
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(approve, [1, 2]))
     assert sorted(r.status_code for r in results) == [201, 409], [r.text for r in results]
@@ -134,19 +189,31 @@ def test_live_worker_approval_race_and_exports(pg):
     with client.app.state.factory() as db:
         scope(db, TENANT_A)
         assert len(list(db.scalars(select(PlanRow).where(PlanRow.tenant_id == TENANT_A)))) == 3
-        assert list(db.scalars(select(AuditRow).where(AuditRow.tenant_id == TENANT_A, AuditRow.outcome == "DENIED")))
+        assert list(
+            db.scalars(
+                select(AuditRow).where(AuditRow.tenant_id == TENANT_A, AuditRow.outcome == "DENIED")
+            )
+        )
     assert process_one(client.app.state.factory, "duplicate-poll") is False
 
 
 def small_ready_plan(client):
     from packages.domain_fixtures.generator import make_snapshot
+
     login(client)
     snapshot = make_snapshot(8).model_dump(mode="json")
     batch = post(client, "/imports/validate", {"snapshot": snapshot}, "small-import").json()
     receipt = post(client, f"/imports/{batch['id']}/commit", key="small-commit").json()
-    record = post(client, "/scenarios", {"source_snapshot_id": receipt["snapshot_id"]}, "small-scenario").json()
-    job = post(client, f"/scenarios/{record['id']}/solve", {"max_wall_seconds": 10, "compare_baselines": False},
-               "small-solve", record["etag"]).json()
+    record = post(
+        client, "/scenarios", {"source_snapshot_id": receipt["snapshot_id"]}, "small-scenario"
+    ).json()
+    job = post(
+        client,
+        f"/scenarios/{record['id']}/solve",
+        {"max_wall_seconds": 10, "compare_baselines": False},
+        "small-solve",
+        record["etag"],
+    ).json()
     assert process_one(client.app.state.factory, "small-worker")
     result = client.get(f"/api/v1/jobs/{job['id']}").json()
     assert result["status"] == "COMPLETED", result
@@ -163,10 +230,19 @@ def test_new_source_version_invalidates_approval(pg):
     snapshot["title"] = "New synthetic source version"
     batch = post(client, "/imports/validate", {"snapshot": snapshot}, "new-import").json()
     assert post(client, f"/imports/{batch['id']}/commit", key="new-commit").status_code == 201
-    result = post(client, f"/plans/{plan['id']}/decisions", {
-        "action": "APPROVE_IN_APP", "reason_code": "REVIEWED", "comment": "Attempt old proposal",
-        "expected_snapshot_hash": record["snapshot_hash"], "expected_plan_hash": plan["plan_hash"]},
-        "stale-decision", plan["etag"])
+    result = post(
+        client,
+        f"/plans/{plan['id']}/decisions",
+        {
+            "action": "APPROVE_IN_APP",
+            "reason_code": "REVIEWED",
+            "comment": "Attempt old proposal",
+            "expected_snapshot_hash": record["snapshot_hash"],
+            "expected_plan_hash": plan["plan_hash"],
+        },
+        "stale-decision",
+        plan["etag"],
+    )
     assert result.status_code == 409 and result.json()["code"] == "STALE_PLAN"
     assert client.get(f"/api/v1/scenarios/{record['id']}").json()["current"] is False
     assert any(x["outcome"] == "DENIED" for x in client.get("/api/v1/audit").json()["items"])
@@ -175,10 +251,12 @@ def test_new_source_version_invalidates_approval(pg):
 def test_invalid_solver_output_is_quarantined(pg, monkeypatch):
     optimizer = pytest.importorskip("cargopulse_optimizer")
     original = optimizer.run_solver
+
     def corrupt(snapshot, max_wall_seconds):
         plan = original(snapshot, max_wall_seconds=max_wall_seconds)
         assert plan.assignments
         return plan.model_copy(update={"assignments": plan.assignments + [plan.assignments[0]]})
+
     monkeypatch.setattr(optimizer, "run_solver", corrupt)
     client, _ = pg
     _, record, plan = small_ready_plan(client)

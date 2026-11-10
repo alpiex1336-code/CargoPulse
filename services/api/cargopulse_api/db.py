@@ -1,4 +1,5 @@
 """Database transactions and tenant context. PostgreSQL is the authority."""
+
 from datetime import datetime, timezone
 
 from sqlalchemy import create_engine, text
@@ -25,7 +26,11 @@ def utcnow():
 
 
 def aware(value):
-    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+    return (
+        value.replace(tzinfo=timezone.utc)
+        if value.tzinfo is None
+        else value.astimezone(timezone.utc)
+    )
 
 
 def configure(settings):
@@ -46,8 +51,24 @@ def configure(settings):
 def scope(db, tenant_id):
     db.info["tenant_id"] = str(tenant_id)
     if db.bind.dialect.name == "postgresql":
-        db.execute(text("SELECT set_config('app.current_tenant', :tenant, true)"),
-                   {"tenant": str(tenant_id)})
+        db.execute(
+            text("SELECT set_config('app.current_tenant', :tenant, true)"),
+            {"tenant": str(tenant_id)},
+        )
+
+
+def lock_tenant(db, tenant_id):
+    """Serialize tenant command/audit chains without granting tenant-table UPDATE.
+
+    Hash collisions cause unnecessary serialization only. The lock is transactional
+    and independent of canonical data, so a read-only tenant directory remains safe.
+    SQLite's transaction behavior is used only by the fast test profile.
+    """
+    if db.bind.dialect.name == "postgresql":
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:tenant, 0))"),
+            {"tenant": str(tenant_id)},
+        )
 
 
 def seed_development(factory):
@@ -59,5 +80,13 @@ def seed_development(factory):
         for name, (tenant, roles) in DEV_IDENTITIES.items():
             scope(db, tenant)
             if not db.get(Identity, name):
-                db.add(Identity(id=name, tenant_id=tenant, issuer="development", subject=name,
-                                roles=roles, enabled=True))
+                db.add(
+                    Identity(
+                        id=name,
+                        tenant_id=tenant,
+                        issuer="development",
+                        subject=name,
+                        roles=roles,
+                        enabled=True,
+                    )
+                )
