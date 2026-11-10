@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -120,6 +121,11 @@ export function Login({ development }: { development: boolean }) {
             "Access is tenant scoped. In-app approval never authorises airline operations.",
             "存取按租戶範圍限制。應用程式內的核准不會授權航空公司作業。",
           )}
+        </p>
+        <p className="fine legal-links">
+          <Link href="/privacy">{t("Privacy & data handling", "私隱及資料處理")}</Link>
+          <span aria-hidden="true"> · </span>
+          <Link href="/terms">{t("Terms of evaluation", "評估使用條款")}</Link>
         </p>
       </section>
     </main>

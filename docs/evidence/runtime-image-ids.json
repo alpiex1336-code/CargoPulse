@@ -1,0 +1,27 @@
+{
+  "api": {
+    "image_config_id": "sha256:e681b99381bde289ce23e072024b22b6bd43b429b174a288e1f57c9bde3fdd67",
+    "user": "10001:10001",
+    "read_only_root": "true"
+  },
+  "worker": {
+    "image_config_id": "sha256:e681b99381bde289ce23e072024b22b6bd43b429b174a288e1f57c9bde3fdd67",
+    "user": "10001:10001",
+    "read_only_root": "true"
+  },
+  "web": {
+    "image_config_id": "sha256:c2f21e3df075a1a54c8aa5922346431966f3147a28a8c11356a3d7355984827f",
+    "user": "node",
+    "read_only_root": "true"
+  },
+  "postgres": {
+    "image_config_id": "sha256:e833fa4f2aadb8e93fb4c56a7a131abff194d1b142ba99eab73fcef2fc0b218c",
+    "user": "postgres",
+    "read_only_root": "false"
+  },
+  "redis": {
+    "image_config_id": "sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041",
+    "user": "",
+    "read_only_root": "false"
+  }
+}

@@ -16,3 +16,7 @@ test-results
 playwright-report
 **/__pycache__
 **/*.log
+
+apps/web/evidence
+apps/web/tests
+apps/web/playwright.config.ts

@@ -26,7 +26,13 @@ for name in files:
     if not name:
         continue
     path = Path(name.decode())
-    if path.name == ".env" or (path.suffix in {".pem", ".key"}):
+    environment_file = (
+        path.name == ".env"
+        or path.name.endswith(".env")
+        or path.name.startswith(".env.")
+        or ".env." in path.name
+    )
+    if (environment_file and not path.name.endswith(".example")) or path.suffix in {".pem", ".key"}:
         failures.append((str(path), "credential-file"))
     if not path.is_file():
         continue

@@ -5,8 +5,8 @@ Next.js workspace, FastAPI, PostgreSQL, a durable leased worker, HiGHS optimisat
 and an independent physical/metric verifier. All supplied operations are synthetic.
 Every decision stays inside CargoPulse. Protect and airline connectors are disabled.
 
-**Release status: local implementation and verification in progress; public L1
-release is BLOCKED.** See [release evidence](RELEASE_REPORT.md) and
+**Release status: Recover is implemented and running locally; public L1 release
+is BLOCKED.** See [release evidence](RELEASE_REPORT.md) and
 [security review](SECURITY_REVIEW.md). A running local app is not airline approval.
 
 ## Start the actual application

@@ -998,10 +998,13 @@ def create_app(settings: Settings | None = None):
         dependencies = {}
         try:
             db.execute(text("SELECT 1"))
+            # A reachable database with missing release tables/columns is not ready.
+            db.execute(text("SELECT trace_context FROM solve_jobs LIMIT 0"))
             dependencies[
                 "postgresql" if db.bind.dialect.name == "postgresql" else "sqlite_development"
             ] = "ok"
         except Exception:
+            db.rollback()
             dependencies["database"] = "unavailable"
         try:
             import redis
@@ -1055,11 +1058,36 @@ def build_pdf(lines):
             .replace(")", "\\)")
         )
 
-    chunks = [rendered[index : index + 44] for index in range(0, len(rendered), 44)] or [[]]
+    # Keep a metric's provenance together when it fits on a page.
+    blocks, block = [], []
+    for line in rendered:
+        block.append(line)
+        if not line:
+            blocks.append(block)
+            block = []
+    if block:
+        blocks.append(block)
+    chunks, chunk = [], []
+    for block in blocks:
+        if chunk and len(chunk) + len(block) > 40:
+            chunks.append(chunk)
+            chunk = []
+        while len(block) > 40:
+            chunks.append(block[:40])
+            block = block[40:]
+        chunk.extend(block)
+    if chunk or not chunks:
+        chunks.append(chunk)
     objects = [b"", b""]
     page_ids = []
     font_id = 3 + len(chunks) * 2
-    for chunk in chunks:
+    for page_number, chunk in enumerate(chunks, 1):
+        chunk = [
+            "CargoPulse - SYNTHETIC / NOT CONNECTED - No external write",
+            f"Decision evidence | Page {page_number} of {len(chunks)}",
+            "",
+            *chunk,
+        ]
         page_id = len(objects) + 1
         page_ids.append(page_id)
         objects.append(

@@ -20,10 +20,6 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U cargopulse -d postgres"
           --health-interval 3s --health-timeout 3s --health-retries 20
-      redis:
-        image: redis:8.2.3-alpine@sha256:08ad0b1d280850169a790dba1393ff7a90aef951fc19632cf4d3ce4f78e679ba
-        ports: [56379:6379]
-        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
     env:
       PYTHONPATH: packages/contracts/python:services/api:services/worker:.
       BACKEND_TEST_DATABASE_URL: postgresql+psycopg://cargopulse_app@127.0.0.1:55432/cargopulse_backend_test
@@ -47,6 +43,8 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           mkdir -p tmp/ci
+          docker run -d --name cargopulse-test-redis -p 127.0.0.1:56379:6379 redis:8.2.11-alpine@sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041 redis-server --protected-mode no
+          uv run python -c "import redis; assert redis.Redis(host='127.0.0.1',port=56379).ping()"
       - name: Lint, types, contracts and secret patterns
         run: |
           uv run ruff check services packages scripts tests
@@ -77,10 +75,15 @@ jobs:
           tar -xzf tmp/ci/trivy.tar.gz -C tmp/ci trivy
       - name: Scan built images and emit image SBOMs
         run: |
-          for image in api web; do
-            tmp/ci/trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --format json --output tmp/ci/$image-vulnerabilities.json cargopulse-local-$image:latest
+          scan_status=0
+          for image in api web postgres; do
+            tmp/ci/trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --format json --output tmp/ci/$image-vulnerabilities.json cargopulse-local-$image:latest || scan_status=1
             tmp/ci/trivy image --format cyclonedx --output tmp/ci/$image-sbom.json cargopulse-local-$image:latest
           done
+          redis_image=redis:8.2.11-alpine@sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041
+          tmp/ci/trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --format json --output tmp/ci/redis-vulnerabilities.json "$redis_image" || scan_status=1
+          tmp/ci/trivy image --format cyclonedx --output tmp/ci/redis-sbom.json "$redis_image"
+          exit "$scan_status"
       - name: Preserve evidence and failure logs
         if: always()
         run: docker compose logs --no-color --tail=250 > tmp/ci/compose.log
@@ -95,4 +98,6 @@ jobs:
             test-results
       - name: Stop isolated services
         if: always()
-        run: docker compose down
+        run: |
+          docker compose down
+          docker rm -f cargopulse-test-redis

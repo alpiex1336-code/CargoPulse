@@ -135,6 +135,11 @@ def authenticate(request: Request, db):
     )
     if not row or aware(row.expires_at) <= utcnow():
         raise AppError(401, "UNAUTHENTICATED", "Session is expired or revoked")
+    settings = request.app.state.settings
+    if row.auth_mode == "development" and (
+        settings.environment != "development" or not settings.development_auth
+    ):
+        raise AppError(401, "UNAUTHENTICATED", "Development session adapter is disabled")
     identity = db.scalar(
         select(Identity).where(
             Identity.tenant_id == tenant, Identity.id == row.identity_id, Identity.enabled.is_(True)

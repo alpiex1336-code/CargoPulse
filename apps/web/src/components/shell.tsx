@@ -126,7 +126,7 @@ export function Shell({
             )}
           </span>
         </div>
-        <main id="main">
+        <main id="main" tabIndex={-1}>
           <ErrorNotice error={error} />
           {children}
         </main>
