@@ -27,15 +27,6 @@ def hours(seconds: Decimal) -> Decimal:
     return (seconds / Decimal(3600)).quantize(MICRO, rounding=ROUND_CEILING)
 
 
-def valid(proof, at, until, max_age):
-    return (
-        proof.state == GateResult.PASS
-        and proof.observed_at <= at < proof.valid_until
-        and until < proof.valid_until
-        and (at - proof.observed_at).total_seconds() <= max_age
-    )
-
-
 def issue(code, entity, field, remediation):
     return QualityIssue(
         code=code,
@@ -64,7 +55,7 @@ def validate_snapshot(
     if not snapshot.as_of <= at < snapshot.valid_until:
         issues.append(issue("SNAPSHOT_STALE", snapshot.event_id, "valid_until", "Refresh snapshot"))
     if (
-        max(p.observed_at, p.effective_at, p.ingested_at) > at
+        max(p.observed_at, p.effective_at, p.ingested_at) > snapshot.as_of
         or snapshot.policy.published_at > snapshot.as_of
     ):
         issues.append(
@@ -110,6 +101,16 @@ def _build_feasible_paths(snapshot, decision_time=None, *, prune):
     pruned = 0
     age = snapshot.policy.source_max_age_seconds
     dur = timedelta(seconds=snapshot.policy.handling_seconds)
+
+    def valid(proof, at, until, max_age):
+        # A later query cannot add evidence to an immutable historical snapshot.
+        return (
+            proof.state == GateResult.PASS
+            and proof.observed_at <= snapshot.as_of
+            and proof.observed_at <= at < proof.valid_until
+            and until < proof.valid_until
+            and (at - proof.observed_at).total_seconds() <= max_age
+        )
     permissions = {(p.cargo_unit_id, p.flight_id): p for p in snapshot.route_permissions}
     conns = {(c.inbound_flight_id, c.outbound_flight_id): c for c in snapshot.connections}
     outgoing = defaultdict(list)

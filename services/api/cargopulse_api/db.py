@@ -34,7 +34,7 @@ def aware(value):
     )
 
 
-def configure(settings):
+def configure(settings, telemetry=None):
     opts = {"pool_pre_ping": True}
     if settings.database_url.startswith("sqlite"):
         opts["connect_args"] = {"check_same_thread": False}
@@ -48,9 +48,9 @@ def configure(settings):
         expire_on_commit=False,
         info={
             "objects": PrivateObjects(settings),
+            "telemetry": telemetry,
             "max_pending_jobs": settings.max_pending_jobs,
-            "development_seed_allowed": settings.environment == "development"
-            and settings.development_auth,
+            "development_seed_allowed": settings.environment == "development",
         },
     )
     if settings.auto_create:

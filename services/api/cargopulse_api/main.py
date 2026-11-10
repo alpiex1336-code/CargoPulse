@@ -5,7 +5,6 @@ import io
 import json
 import logging
 import secrets
-import time
 from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
@@ -37,6 +36,7 @@ from cargopulse_contracts import (
 from fastapi import Depends, FastAPI, File, Form, Header, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from opentelemetry.trace import SpanKind
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -45,6 +45,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import domain as d
 from .config import Settings
 from .db import DEV_IDENTITIES, configure, scope, seed_development, utcnow
+from .observability import (
+    Telemetry,
+    annotate,
+    configure_logging,
+    extract_trace_context,
+    safe_attributes,
+)
 from .security import (
     AppError,
     audit,
@@ -132,21 +139,27 @@ def create_app(settings: Settings | None = None):
     @asynccontextmanager
     async def lifespan(app):
         config.validate()
-        engine, factory = configure(config)
-        app.state.engine, app.state.factory = engine, factory
-        app.state.objects = PrivateObjects(config)
-        if config.development_auth:
-            seed_development(factory)
-        yield
-        engine.dispose()
+        configure_logging()
+        telemetry = Telemetry(config, "cargopulse-api")
+        engine = None
+        try:
+            engine, factory = configure(config, telemetry)
+            app.state.telemetry = telemetry
+            app.state.engine, app.state.factory = engine, factory
+            app.state.objects = PrivateObjects(config)
+            if config.development_auth:
+                seed_development(factory)
+            yield
+        finally:
+            if engine is not None:
+                engine.dispose()
+            telemetry.shutdown()
 
     app = FastAPI(title="CargoPulse API", version="1.0.0", lifespan=lifespan)
     app.state.settings = config
 
-    @app.middleware("http")
-    async def boundaries(request, call_next):
+    async def boundary_response(request, call_next):
         request.state.correlation_id = str(uuid4())
-        started = time.monotonic()
         length = request.headers.get("content-length")
         if length and (not length.isdigit() or int(length) > config.max_body_bytes):
             return problem_response(
@@ -169,21 +182,41 @@ def create_app(settings: Settings | None = None):
         response.headers["X-Correlation-ID"] = request.state.correlation_id
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
-        logger.info(
-            json.dumps(
-                {
-                    "event": "http",
-                    "method": request.method,
-                    "route": request.scope.get("route").path
-                    if request.scope.get("route")
-                    else "unmatched",
-                    "status": response.status_code,
-                    "elapsed_ms": round((time.monotonic() - started) * 1000, 2),
-                    "correlation_id": request.state.correlation_id,
-                }
-            )
-        )
         return response
+
+    @app.middleware("http")
+    async def boundaries(request, call_next):
+        telemetry = request.app.state.telemetry
+        status = 500
+        with telemetry.operation(
+            "http.request", context=extract_trace_context(request.headers), kind=SpanKind.SERVER
+        ) as span:
+            try:
+                response = await boundary_response(request, call_next)
+                status = response.status_code
+                return response
+            finally:
+                route = request.scope.get("route")
+                template = route.path if route else "unmatched"
+                method = (
+                    request.method
+                    if request.method
+                    in {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+                    else "OTHER"
+                )
+                annotate(
+                    **{
+                        "http.request.method": method,
+                        "http.route": template,
+                        "http.response.status_code": status,
+                        "correlation.id": getattr(request.state, "correlation_id", ""),
+                    }
+                )
+                # The path comes from the matched server route, never the URL.
+                safe_route = safe_attributes({"http.route": template}).get(
+                    "http.route", "unmatched"
+                )
+                span.update_name(f"{method} {safe_route}")
 
     def problem_response(request, status, code, detail, issues=None):
         return JSONResponse(
@@ -288,7 +321,9 @@ def create_app(settings: Settings | None = None):
         identity = d.get(db, Identity, body.identity_id, tid)
         if not identity.enabled:
             raise AppError(403, "FORBIDDEN", "Identity is disabled")
-        p = create_session(db, identity, "development", response, config)
+        p = create_session(
+            db, identity, "development", response, config, request.cookies.get("cp_session", "")
+        )
         audit(
             db,
             tid,
@@ -838,6 +873,13 @@ def create_app(settings: Settings | None = None):
         data = plan.model_dump(mode="json")
         scenario = d.get(db, ScenarioRow, plan.scenario_id, tenant(p))
         snapshot = d.snapshot_for(db, scenario)
+        checked = d.validate(snapshot, plan.plan)
+        if checked.status != "PASS":
+            raise AppError(
+                409,
+                "EVIDENCE_REVALIDATION_FAILED",
+                "Stored proposal evidence failed independent verification",
+            )
         data["source_provenance"] = snapshot.provenance.model_dump(mode="json")
         data["event_as_of_utc"] = snapshot.as_of.isoformat()
         data["model_scope_notice"] = (
@@ -901,27 +943,17 @@ def create_app(settings: Settings | None = None):
                     ]
                 )
             writer.writerow([])
-            writer.writerow(
-                [
-                    "metric",
-                    "numerator",
-                    "denominator",
-                    "unit",
-                    "method",
-                    "UTC window start",
-                    "UTC window end",
-                ]
-            )
-            for m in data["plan"]["metrics"]:
+            writer.writerow(["plan_hash", plan.plan_hash, "plan_state", plan.state])
+            metric_fields = list(plan.plan.metrics[0].model_dump(mode="json"))
+            writer.writerow(metric_fields)
+            for metric in plan.plan.metrics:
+                data_fields = metric.model_dump(mode="json")
                 writer.writerow(
                     [
-                        m["name"],
-                        m["numerator"],
-                        m["denominator"],
-                        m["unit"],
-                        m["metric_method_version"],
-                        m["window_start_utc"],
-                        m["window_end_utc"],
+                        json.dumps(data_fields[field], ensure_ascii=False)
+                        if isinstance(data_fields[field], list)
+                        else data_fields[field]
+                        for field in metric_fields
                     ]
                 )
             return Response(buffer.getvalue(), media_type="text/csv", headers=headers)
@@ -930,7 +962,9 @@ def create_app(settings: Settings | None = None):
             "CargoPulse SYNTHETIC decision report",
             "TEAM_SYNTHETIC_UNVERIFIED - no external write",
             f"Plan: {id}",
-            f"State: {plan.state}",
+            f"State: {plan.state}; external write: NO",
+            f"Plan SHA-256: {plan.plan_hash}",
+            "Proposal metrics describe proposed first departure, not approved or booked capacity.",
             f"Snapshot: {plan.plan.snapshot_hash}",
             f"Policy: {plan.plan.policy_hash}",
             f"Assigned whole ULDs: {len(plan.plan.assignments)}",
@@ -942,9 +976,16 @@ def create_app(settings: Settings | None = None):
         ]
         for m in plan.plan.metrics:
             lines += [
-                f"{m.name}: numerator={m.numerator}; denominator={m.denominator}; {m.unit}",
-                f"Method: {m.metric_method_version}; status: {m.status}; cohort: {m.cohort_id}",
+                f"Metric: {m.name}; value: {m.value}; status: {m.status}",
+                f"Numerator: {m.numerator}; denominator: {m.denominator}; unit: {m.unit}",
+                f"Method: {m.metric_method_version}; statistic: {m.statistic}",
+                f"Scenario: {m.scenario_type}; cohort: {m.cohort_id}; tier: {m.evidence_tier}",
                 f"UTC window: {m.window_start_utc.isoformat()} to {m.window_end_utc.isoformat()}",
+                f"Event as-of UTC: {m.event_as_of_utc.isoformat()}; baseline: {m.baseline_policy_version}",
+                f"Source IDs: {json.dumps(m.data_source_ids, ensure_ascii=False)}",
+                f"Snapshot SHA-256: {m.snapshot_hash}",
+                f"Policy SHA-256: {m.policy_hash}",
+                "",
             ]
         return Response(build_pdf(lines), media_type="application/pdf", headers=headers)
 
@@ -982,6 +1023,7 @@ def create_app(settings: Settings | None = None):
         required_ok = dependencies.get("database") != "unavailable" and all(
             value != "unavailable" for value in dependencies.values()
         )
+        app.state.telemetry.readiness.set(1 if required_ok else 0)
         if not required_ok:
             response.status_code = 503
         return Health(status="ok" if required_ok else "unavailable", dependencies=dependencies)
@@ -990,6 +1032,19 @@ def create_app(settings: Settings | None = None):
 
 
 def build_pdf(lines):
+    import textwrap
+
+    # Fixed-pitch text and bounded wrapping preserve long hashes/lineage on page.
+    # Escapes retain non-ASCII identifier code points instead of silently losing them.
+    rendered = []
+    for line in lines:
+        value = str(line).encode("ascii", "backslashreplace").decode()
+        rendered.extend(textwrap.wrap(value, width=128, break_on_hyphens=False) or [""])
+    if any(not str(line).isascii() for line in lines):
+        rendered.append(
+            "Non-ASCII identifiers use Unicode escapes; JSON retains the original text."
+        )
+
     def escape(value):
         return (
             str(value)
@@ -1000,7 +1055,7 @@ def build_pdf(lines):
             .replace(")", "\\)")
         )
 
-    chunks = [lines[index : index + 44] for index in range(0, len(lines), 44)] or [[]]
+    chunks = [rendered[index : index + 44] for index in range(0, len(rendered), 44)] or [[]]
     objects = [b"", b""]
     page_ids = []
     font_id = 3 + len(chunks) * 2
@@ -1018,7 +1073,7 @@ def build_pdf(lines):
         objects.append(
             b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream"
         )
-    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>")
     objects[0] = b"<< /Type /Catalog /Pages 2 0 R >>"
     objects[1] = (
         "<< /Type /Pages /Kids ["

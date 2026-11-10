@@ -106,6 +106,48 @@ def test_commands_and_worker_do_not_need_tenant_directory_update(pg):
             )
 
 
+def test_worker_rotates_between_tenants_with_fifo_within_each(pg, monkeypatch):
+    """A continuously busy tenant cannot take every turn on one worker."""
+    from uuid import UUID
+
+    from cargopulse_api.db import DEV_IDENTITIES, seed_development
+    from sqlalchemy.orm import sessionmaker
+
+    from packages.domain_fixtures.generator import make_snapshot
+
+    client, owner = pg
+    monkeypatch.setitem(DEV_IDENTITIES, "queue-manager-b", (TENANT_B, ["manager"]))
+    seed_development(sessionmaker(owner, expire_on_commit=False))
+
+    def queue(identity, tenant, number):
+        login(client, identity)
+        payload = make_snapshot(8, tenant_id=UUID(tenant)).model_dump(mode="json")
+        payload["event_id"] = f"fair-queue-{number}"
+        payload["policy"] = client.get("/api/v1/fixtures/recover").json()["policy"]
+        batch = post(client, "/imports/validate", {"snapshot": payload}, f"fair-import-{number}")
+        assert batch.status_code == 202
+        receipt = post(client, f"/imports/{batch.json()['id']}/commit", key=f"fair-commit-{number}")
+        record = post(
+            client,
+            "/scenarios",
+            {"source_snapshot_id": receipt.json()["snapshot_id"]},
+            f"fair-scenario-{number}",
+        ).json()
+        job = post(
+            client, f"/scenarios/{record['id']}/solve", {}, f"fair-solve-{number}", record["etag"]
+        )
+        assert job.status_code == 202
+        return job.json()["id"]
+
+    first = queue("manager", TENANT_A, 1)
+    second = queue("manager", TENANT_A, 2)
+    other = queue("queue-manager-b", TENANT_B, 3)
+    factory = client.app.state.factory
+    assert claim_job(factory, "round-robin-worker") == (TENANT_A, first)
+    assert claim_job(factory, "round-robin-worker") == (TENANT_B, other)
+    assert claim_job(factory, "round-robin-worker") == (TENANT_A, second)
+
+
 def test_durable_jobs_broker_loss_and_expired_lease(pg):
     client, _ = pg
     record, _ = scenario(client)

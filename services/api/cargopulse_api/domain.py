@@ -17,6 +17,7 @@ from cargopulse_contracts import (
 from sqlalchemy import func, select
 
 from .db import aware, development_policy, lock_tenant, scope, utcnow
+from .observability import annotate, capture_trace_context, observed
 from .security import AppError, audit
 from .tables import (
     AuditRow,
@@ -322,7 +323,9 @@ def idempotent(db, request, principal, key, operation, payload, status, command)
     return data
 
 
+@observed("ingest.validate")
 def validate_import(db, request, principal, snapshot, raw=None):
+    annotate(**{"cargo.count": len(snapshot.cargo_units)})
     tenant = str(principal.tenant_id)
     if str(snapshot.tenant_id) != tenant:
         raise AppError(403, "TENANT_MISMATCH", "Import tenant does not match the current session")
@@ -422,6 +425,7 @@ def verify_source_artifact(db, snapshot_id, tenant):
         )
 
 
+@observed("snapshot.commit")
 def commit_import(db, id, tenant):
     row = get(db, ImportBatch, id, tenant, True)
     if row.snapshot_id:
@@ -499,6 +503,7 @@ def commit_import(db, id, tenant):
     return {"snapshot_id": saved.id, "snapshot_hash": saved.content_hash, "synthetic": True}
 
 
+@observed("scenario.create")
 def create_scenario(db, tenant, body, parent=None):
     snapshot_row = get(db, SnapshotRow, body.source_snapshot_id, tenant)
     existing = db.scalar(
@@ -552,6 +557,7 @@ def create_scenario(db, tenant, body, parent=None):
     return scenario_wire(db, row)
 
 
+@observed("job.enqueue")
 def queue_solve(db, tenant, id, body, if_match, actor):
     row = get(db, ScenarioRow, id, tenant, True)
     if scenario_wire(db, row).etag != if_match:
@@ -591,6 +597,7 @@ def queue_solve(db, tenant, id, body, if_match, actor):
         snapshot_hash=row.snapshot_hash,
         policy_hash=row.policy_hash,
         requested_by=actor,
+        trace_context=capture_trace_context(),
         status="QUEUED",
         progress=0,
         attempt=0,
@@ -614,6 +621,14 @@ def queue_solve(db, tenant, id, body, if_match, actor):
             published_at=None,
             delivery_attempts=0,
         )
+    )
+    annotate(
+        **{
+            "job.id": job.id,
+            "scenario.id": row.id,
+            "snapshot.hash": job.snapshot_hash,
+            "policy.hash": job.policy_hash,
+        }
     )
     row.latest_job_id, row.latest_plan_id, row.state = job.id, None, "SOLVING"
     return job_wire(job)

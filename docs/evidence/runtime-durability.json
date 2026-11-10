@@ -1,0 +1,23 @@
+{
+  "scope": "local synthetic container durability drill",
+  "started_utc": "2026-11-10T08:53:16.899462+00:00",
+  "status": "PASS",
+  "scenario_id": "e42132e2-879e-46dc-b3cc-13057245df96",
+  "job_id": "369fed00-adb5-466e-af61-17167f7520dd",
+  "plan_id": "5d9b53df-144f-4049-a278-e19b73bdd9d6",
+  "decision_id": "acc68bc7-f52b-40c1-8bf8-d3fee5c3a4c7",
+  "snapshot_hash": "eb9e45fbb0b56105bd1beb55aa4610c313691578166680019ad529523686b3c2",
+  "plan_hash": "4bab0e180be42ea91401b8f2583499fe39f8c2b6d90c0a13faa4b6065e67f1b4",
+  "external_write_performed": false,
+  "seconds": 26.912,
+  "assertions": [
+    "durable queue without Redis",
+    "API restart preserves session and queued command",
+    "idempotent solve returns original job",
+    "worker resumes durable job",
+    "independent validator PASS",
+    "exact-hash decision persists across restart",
+    "idempotent decision returns original receipt",
+    "Redis recovers"
+  ]
+}

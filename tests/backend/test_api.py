@@ -312,3 +312,15 @@ def test_unknown_arc_is_visible_without_blocking_other_candidates(client):
         x["code"] == "UNVERIFIED_EVIDENCE" and not x["blocking"]
         for x in response.json()["quality_issues"]
     )
+
+
+@pytest.mark.parametrize("next_identity", ["manager", "controller-b"])
+def test_reauthentication_rotates_and_revokes_the_presented_cookie(client, next_identity):
+    login(client, "manager")
+    old = client.cookies.get("cp_session")
+    login(client, next_identity)
+    new = client.cookies.get("cp_session")
+    assert old != new
+    assert client.get("/api/v1/me").json()["subject"] == next_identity
+    assert client.get("/api/v1/me", headers={"Cookie": "cp_session=" + old}).status_code == 401
+    assert client.get("/api/v1/me").status_code == 200

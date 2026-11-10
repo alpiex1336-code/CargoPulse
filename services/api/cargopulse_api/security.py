@@ -69,7 +69,29 @@ def session_cookie(response, token, settings):
     )
 
 
-def create_session(db, identity, mode, response, settings):
+def create_session(db, identity, mode, response, settings, previous_token=""):
+    # Rotate the presenting browser session on every successful authentication.
+    # Parse tenant context independently so a permitted account switch also revokes
+    # the old cookie without granting cross-tenant directory access.
+    try:
+        from uuid import UUID
+
+        previous_tenant, previous_secret = previous_token.split(".", 1)
+        previous_tenant = str(UUID(previous_tenant))
+    except (ValueError, AttributeError):
+        pass
+    else:
+        scope(db, previous_tenant)
+        previous = db.scalar(
+            select(SessionRow).where(
+                SessionRow.tenant_id == previous_tenant,
+                SessionRow.token_hash == digest(previous_secret),
+            )
+        )
+        if previous:
+            db.delete(previous)
+            db.flush()
+    scope(db, identity.tenant_id)
     secret, csrf = secrets.token_urlsafe(40), secrets.token_urlsafe(32)
     db.add(
         SessionRow(
@@ -279,7 +301,9 @@ def oidc_callback(request, db, code, state):
     except (jwt.PyJWTError, httpx.HTTPError, KeyError, ValueError, TypeError):
         raise AppError(401, "OIDC_TOKEN_INVALID", "OIDC token validation failed") from None
     response = RedirectResponse(settings.app_base_url + "/", 302)
-    principal = create_session(db, identity, "oidc", response, settings)
+    principal = create_session(
+        db, identity, "oidc", response, settings, request.cookies.get("cp_session", "")
+    )
     audit(
         db,
         identity.tenant_id,
