@@ -1,4 +1,5 @@
 """Additive transient OIDC state, separate from the frozen operational schema."""
+
 from datetime import datetime
 
 from sqlalchemy import DateTime, String

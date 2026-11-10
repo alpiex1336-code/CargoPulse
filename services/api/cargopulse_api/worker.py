@@ -50,6 +50,10 @@ def publish_hints(factory, redis_url):
 def claim_job(factory, owner):
     with factory() as db:
         tenants = list(db.scalars(select(Tenant.id).order_by(Tenant.id)))
+    cursor = getattr(factory, "_cargopulse_tenant_cursor", None)
+    if cursor in tenants:
+        next_index = tenants.index(cursor) + 1
+        tenants = tenants[next_index:] + tenants[:next_index]
     for tenant in tenants:
         with factory.begin() as db:
             scope(db, tenant)
@@ -76,6 +80,10 @@ def claim_job(factory, owner):
                     "LEASE_RETRY_EXHAUSTED",
                     utcnow(),
                 )
+                job.lease_owner, job.lease_until = None, None
+                scenario = d.get(db, ScenarioRow, job.scenario_id, tenant, True)
+                if scenario.current and scenario.latest_job_id == job.id:
+                    scenario.state = "SOLVER_ERROR"
                 audit(
                     db,
                     tenant,
@@ -91,6 +99,7 @@ def claim_job(factory, owner):
             job.attempt += 1
             job.lease_owner, job.lease_until = owner, utcnow() + timedelta(seconds=300)
             job.started_at = job.started_at or utcnow()
+            factory._cargopulse_tenant_cursor = tenant
             return tenant, job.id
     return None
 
@@ -110,6 +119,8 @@ def process_one(factory, owner=None):
             snapshot = ScenarioSnapshot.model_validate(
                 d.get(db, SnapshotRow, scenario.snapshot_id, tenant).payload
             )
+            d.verify_source_artifact(db, scenario.snapshot_id, tenant)
+            d.require_published_policy(db, tenant, snapshot.policy)
             if (
                 canonical_hash(snapshot) != job.snapshot_hash
                 or canonical_hash(snapshot.policy) != job.policy_hash

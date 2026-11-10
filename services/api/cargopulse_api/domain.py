@@ -14,11 +14,12 @@ from cargopulse_contracts import (
     SolutionPlan,
     canonical_hash,
 )
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from .db import aware, lock_tenant, scope, utcnow
+from .db import aware, development_policy, lock_tenant, scope, utcnow
 from .security import AppError, audit
 from .tables import (
+    AuditRow,
     IdempotencyRow,
     ImportBatch,
     JobRow,
@@ -192,6 +193,10 @@ def plan_blockers(db, row, revalidate=True):
     snapshot = snapshot_for(db, scenario)
     plan = SolutionPlan.model_validate(row.payload)
     blockers = freshness(snapshot)
+    try:
+        verify_source_artifact(db, scenario.snapshot_id, row.tenant_id)
+    except AppError as error:
+        blockers.append(error.code)
     if (
         not scenario.current
         or row.scenario_version != scenario.version
@@ -217,6 +222,11 @@ def plan_blockers(db, row, revalidate=True):
         or policy.payload != snapshot.policy.model_dump(mode="json")
     ):
         blockers.append("POLICY_NOT_PUBLISHED")
+    else:
+        try:
+            require_published_policy(db, row.tenant_id, snapshot.policy)
+        except AppError as error:
+            blockers.append(error.code)
     if row.state != "PROPOSED":
         blockers.append("PLAN_NOT_PROPOSED")
     if plan.independent_validation.status != "PASS":
@@ -318,6 +328,7 @@ def validate_import(db, request, principal, snapshot, raw=None):
         raise AppError(403, "TENANT_MISMATCH", "Import tenant does not match the current session")
     if not get_tenant(db, tenant).synthetic_only:
         raise AppError(403, "SYNTHETIC_ONLY", "This L1 runtime only serves synthetic tenants")
+    require_published_policy(db, tenant, snapshot.policy)
     content = snapshot.model_dump(mode="json")
     sha = canonical_hash(snapshot)
     existing = db.scalar(
@@ -353,6 +364,64 @@ def get_tenant(db, tenant):
     return row
 
 
+def require_published_policy(db, tenant, policy):
+    row = db.scalar(
+        select(PolicyRow).where(
+            PolicyRow.tenant_id == tenant,
+            PolicyRow.policy_hash == canonical_hash(policy),
+            PolicyRow.state == "PUBLISHED",
+        )
+    )
+    if (
+        not row
+        or row.payload != policy.model_dump(mode="json")
+        or not row.reviewed_by
+        or row.authored_by == row.reviewed_by
+    ):
+        raise AppError(
+            409,
+            "POLICY_NOT_PUBLISHED",
+            "Import must reference an exact tenant policy already published by its reviewers",
+        )
+    seeded = db.info.get("development_seed_allowed") and canonical_hash(policy) == canonical_hash(
+        development_policy()
+    )
+    publication = db.scalar(
+        select(AuditRow.id)
+        .where(
+            AuditRow.tenant_id == tenant,
+            AuditRow.action == f"policies.{row.id}.publish",
+            AuditRow.resource_id == row.id,
+            AuditRow.actor == row.reviewed_by,
+            AuditRow.outcome == "SUCCESS",
+        )
+        .limit(1)
+    )
+    if not seeded and not publication:
+        raise AppError(
+            409,
+            "POLICY_NOT_PUBLISHED",
+            "Policy has no authenticated independent publication record",
+        )
+    return row
+
+
+def verify_source_artifact(db, snapshot_id, tenant):
+    batch = db.scalar(
+        select(ImportBatch).where(
+            ImportBatch.tenant_id == tenant, ImportBatch.snapshot_id == snapshot_id
+        )
+    )
+    objects = db.info.get("objects")
+    if not batch or objects is None or not objects.verify(tenant, batch.object_key):
+        raise AppError(
+            409,
+            "SOURCE_ARTIFACT_NOT_VERIFIED",
+            "The immutable source artifact is missing or its checksum no longer matches",
+            snapshot_id,
+        )
+
+
 def commit_import(db, id, tenant):
     row = get(db, ImportBatch, id, tenant, True)
     if row.snapshot_id:
@@ -367,6 +436,15 @@ def commit_import(db, id, tenant):
             row.quality_issues,
         )
     snapshot = ScenarioSnapshot.model_validate(row.payload)
+    require_published_policy(db, tenant, snapshot.policy)
+    objects = db.info.get("objects")
+    if objects is None or not objects.verify(tenant, row.object_key):
+        raise AppError(
+            409,
+            "SOURCE_ARTIFACT_NOT_VERIFIED",
+            "Restore the exact source artifact before commit",
+            id,
+        )
     if freshness(snapshot):
         raise AppError(409, "STALE_SNAPSHOT", "Import expired before commit", id)
     prior = db.scalar(
@@ -392,22 +470,6 @@ def commit_import(db, id, tenant):
     )
     db.add(saved)
     db.flush()
-    policy_hash = canonical_hash(snapshot.policy)
-    policy = db.scalar(
-        select(PolicyRow).where(PolicyRow.tenant_id == tenant, PolicyRow.policy_hash == policy_hash)
-    )
-    if not policy:
-        db.add(
-            PolicyRow(
-                tenant_id=tenant,
-                policy_hash=policy_hash,
-                state="PUBLISHED",
-                payload=snapshot.policy.model_dump(mode="json"),
-                authored_by=snapshot.policy.authored_by,
-                reviewed_by=snapshot.policy.approved_by,
-                created_at=utcnow(),
-            )
-        )
     # Any newer source version invalidates existing proposals before it is selected for a scenario.
     old_snapshots = select(SnapshotRow.id).where(
         SnapshotRow.tenant_id == tenant,
@@ -506,6 +568,21 @@ def queue_solve(db, tenant, id, body, if_match, actor):
     if any(issue.blocking for issue in quality(snapshot_for(db, row))):
         raise AppError(
             409, "STALE_SNAPSHOT", "Current source freshness or capacity prevents solve", id
+        )
+    snapshot = snapshot_for(db, row)
+    require_published_policy(db, tenant, snapshot.policy)
+    verify_source_artifact(db, row.snapshot_id, tenant)
+    pending = db.scalar(
+        select(func.count())
+        .select_from(JobRow)
+        .where(JobRow.tenant_id == tenant, JobRow.status.in_(["QUEUED", "RUNNING", "VALIDATING"]))
+    )
+    if pending >= db.info.get("max_pending_jobs", 8):
+        raise AppError(
+            429,
+            "RATE_LIMITED",
+            "Tenant pending solve quota reached; retry after an active job finishes",
+            id,
         )
     job = JobRow(
         tenant_id=tenant,

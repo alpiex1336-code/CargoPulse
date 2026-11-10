@@ -202,6 +202,7 @@ def small_ready_plan(client):
 
     login(client)
     snapshot = make_snapshot(8).model_dump(mode="json")
+    snapshot["policy"] = client.get("/api/v1/fixtures/recover").json()["policy"]
     batch = post(client, "/imports/validate", {"snapshot": snapshot}, "small-import").json()
     receipt = post(client, f"/imports/{batch['id']}/commit", key="small-commit").json()
     record = post(

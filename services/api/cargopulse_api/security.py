@@ -246,7 +246,7 @@ def oidc_callback(request, db, code, state):
         )
         if not secrets.compare_digest(claims["nonce"], nonce):
             raise ValueError("nonce")
-        if (
+        if ("azp" in claims and claims["azp"] != settings.oidc_client_id) or (
             isinstance(claims["aud"], list)
             and len(claims["aud"]) > 1
             and claims.get("azp") != settings.oidc_client_id
