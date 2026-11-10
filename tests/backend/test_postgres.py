@@ -16,11 +16,31 @@ from cargopulse_api.tables import AuditRow, JobRow, OutboxRow, PlanRow, Snapshot
 from cargopulse_api.worker import claim_job, process_one, publish_hints
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError, DBAPIError
 
 from .conftest import login, post, scenario
 
 pytestmark = pytest.mark.integration
+
+
+def isolated_database_urls(raw):
+    """Fence destructive resets to the documented dedicated loopback database."""
+    try:
+        parsed = make_url(raw)
+    except ArgumentError:
+        raise ValueError("Refuse a URL outside the isolated backend test database") from None
+    if (
+        parsed.drivername != "postgresql+psycopg"
+        or parsed.host != "127.0.0.1"
+        or parsed.port != 55432
+        or parsed.database != "cargopulse_backend_test"
+        or parsed.username != "cargopulse_app"
+        or parsed.password is not None
+        or parsed.query
+    ):
+        raise ValueError("Refuse a URL outside the isolated backend test database")
+    return raw, parsed.set(username="cargopulse").render_as_string(hide_password=False)
 
 
 @pytest.fixture
@@ -28,8 +48,8 @@ def pg(tmp_path):
     url = os.getenv("BACKEND_TEST_DATABASE_URL")
     if not url:
         pytest.skip("Real PostgreSQL test database is not configured")
-    assert "backend_test" in url, "Refuse to use a non-isolated database"
-    owner = create_engine(url.replace("cargopulse_app@", "cargopulse@"))
+    url, owner_url = isolated_database_urls(url)
+    owner = create_engine(owner_url)
     with owner.begin() as db:
         db.execute(text("TRUNCATE tenants, oidc_flows RESTART IDENTITY CASCADE"))
     settings = Settings(

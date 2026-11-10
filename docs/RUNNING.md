@@ -39,6 +39,24 @@ docker compose start
 
 Stopping preserves volumes. Do not run `down --volumes` on any data you need.
 
+## Isolate a second checkout
+
+The default Compose project name is `cargopulse-local`. A second checkout must
+use both another project name and another port; otherwise it can share the first
+checkout's resources. Use the same values on every command:
+
+```sh
+python3 scripts/configure_local.py
+CARGOPULSE_PORT=3112 docker compose -p cargopulse-install-check up --build -d
+CARGOPULSE_PORT=3112 docker compose -p cargopulse-install-check ps
+CARGOPULSE_PORT=3112 docker compose -p cargopulse-install-check stop
+```
+
+Open http://localhost:3112 . Named volumes remain isolated and are preserved on
+stop. For the CLI durability/restore helpers, also set
+`COMPOSE_PROJECT_NAME=cargopulse-install-check` and `CARGOPULSE_PORT=3112`, and pass
+`--base-url http://localhost:3112` to the durability helper.
+
 ## Native development path
 
 Use Python 3.12.16, Node 24.22.2, uv and npm. Install the Python interpreter first;
@@ -117,3 +135,40 @@ uv run python scripts/restore_drill.py
 The restore creates a new database and preserves the source database. It retains
 private backups in `.local/backups`; never commit or publish backup contents.
 See `RESTORE_DRILL.md` for measured scope and production recovery prerequisites.
+
+Native destructive test resets are restricted to the exact documented loopback
+host/port/database/application user, without query overrides or embedded passwords.
+Do not run simultaneous full suites against the same three resettable databases.
+Use a separate isolated server for another suite. A name merely containing
+`backend_test` is not accepted as proof that a database is safe to truncate.
+
+## Current workspace runtime
+
+This machine uses task-local Docker/Compose/Colima tools rather than a system-wide
+Docker CLI installation. Its VM disk now persists under ignored `.local/lima`;
+a controlled actual VM restart preserved all recorded database/object hashes.
+The former temporary alias is not required by the restart helper. No host project
+mount or SSH agent is forwarded. These are local development settings.
+
+From this repository root, after a normal machine restart:
+
+```sh
+python3 scripts/start_local_runtime.py
+export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
+export DOCKER_CONFIG="$PWD/.local/docker-config"
+.local/tools/docker-compose up -d
+```
+
+Open http://localhost:3000 . To stop only the application containers:
+
+```sh
+.local/tools/docker-compose stop
+```
+
+The helper requires the already provisioned, workspace-owned ignored runtime and
+refuses another user's directory. It downloads nothing and does not activate the
+user's Docker context. On another machine, install/use normal Docker Engine/Compose
+and the portable setup at the top of this document instead. `.local` contains
+runtime disks and private backups; deleting it can delete local evaluation state.
+A physical-host reboot, new-host restore, automatic backup schedule and managed
+production durability remain outside the measured local verification.

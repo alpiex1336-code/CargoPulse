@@ -20,6 +20,8 @@ docker compose up --build -d
 
 Open [the local workspace](http://localhost:3000). For an alternate loopback port,
 set `CARGOPULSE_PORT=3101` before every Compose command and use that browser port.
+For a second checkout, also use a different Compose project (`-p`) as shown in
+[the isolation example](docs/RUNNING.md#isolate-a-second-checkout).
 The setup generates private random local database/Redis secrets. It publishes only
 the web port on loopback; database, Redis, API and the worker remain private.
 

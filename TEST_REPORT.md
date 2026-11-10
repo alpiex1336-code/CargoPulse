@@ -4,14 +4,15 @@
 
 On 2026-11-10, Python 3.12.16 ran the complete integrated suite against isolated
 PostgreSQL 18.6 databases, actual Redis and the live standalone web boundary:
-**162 passed, zero failures/skips/xfails, 75.78s**. One upstream Starlette/httpx
+**180 passed, zero failures/skips/xfails, 77.35s**. One upstream Starlette/httpx
 TestClient deprecation warning remains; it is not hidden or counted as a failure.
 Raw output: `docs/evidence/pytest-final.txt`; JUnit: `pytest-final.xml`.
 
-- backend: 43 tests.
+- backend: 52 tests.
 - contracts: 11 tests.
 - observability: 17 tests.
 - optimizer: 34 tests.
+- release_math_final: 9 tests.
 - release_math_qa: 16 tests.
 - release_qa: 21 tests.
 - validation: 20 tests.
@@ -75,6 +76,13 @@ passed. Actionlint 1.7.12 checked the workflow syntax/expressions with shellchec
 integration disabled; this is not a hosted CI run. The production Compose template
 passed `config --quiet` with reserved placeholders; no production service started.
 
+An additional blanket Ruff security diagnostic including tests exited 1 with
+528 S101 assertion findings in tests and verification/drill tools. It is not
+reported as passing. The configured CI security command, which excludes S101 and
+the test tree, passed; standard lint and TypeScript checking also passed in the
+final support-file check. See `docs/evidence/static-checks-final.json` for commands
+and the diagnostic counts. No application finding was waived by changing CI.
+
 Initial route moves left stale generated Next types; a real production build
 regenerated them and the subsequent typecheck passed. Native select keyboard probe
 failures were a documented automation limitation. Earlier client-CSRF, least-
@@ -87,5 +95,32 @@ Image vulnerability scans remain a failing release gate, including the PostgreSQ
 libxml2 critical finding and Debian HIGH findings. No ASVS compliance or blanket
 security clearance is asserted. No public availability, real IdP, hosted alerts,
 legal/retention review, hosting/cost approval or hosted CI green is established.
-Independent clean-install status is recorded separately; a lead-run fallback is
-not second-person sign-off. `RELEASE_REPORT.md` retains the formal BLOCKED verdict.
+The independent second-person clean-volume installation passed within the local
+scope described below; the earlier lead-run fallback remains historical evidence.
+`RELEASE_REPORT.md` retains the formal BLOCKED public-release verdict.
+
+## Additional final independent review
+
+The independent clean-volume install/runbook check at e40c676 passed with actual
+8-ULD HTTP optimization, decision/exports, non-owner PostgreSQL SQL checks, eight
+known cross-tenant read denials plus a decision denial, Redis outage and full-stack
+stop/start persistence. This is second-person local evidence, not new-host/cold-
+download or production acceptance. See docs/evidence/10-independent-install.md.
+
+The final third-layer numerical review added nine small deterministic tests and
+found no new reproducible defect in the four emitted Recover metrics. It verified
+zero denominators, exact frozen/service obligations, multi-leg semantics, pruning,
+objective-versus-delay separation, metadata integrity and snapshot causality. It
+did not repeat the 585-run benchmark or certify physical cold-chain continuity.
+
+A separate test-utility guard now rejects destructive database-reset URLs unless
+they exactly identify the documented isolated loopback fixture. Query overrides,
+substring-only names, owner-role URLs and embedded passwords are rejected before
+a connection is made. This changes test tooling, not the deployed application.
+The combined 180-test result above includes these 18 additional tests.
+
+The task-owned local VM was quiesced, moved from temporary storage to persistent
+ignored `.local/lima`, actually restarted, and then checked: all 15 table row counts/
+digests and all 8 private object hashes were identical, with readiness 200. This is
+VM-restart evidence, not a physical-host reboot or production availability/RPO/RTO
+claim. The fixed local-runtime helper was actually executed; see persistent-runtime.json.

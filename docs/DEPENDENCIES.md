@@ -58,3 +58,11 @@ virtual machine (2 CPUs, 3 GiB RAM, no host project mount or SSH agent). The VM
 created its Docker socket under `~/.colima/default` and a normal Colima cache;
 CLI configuration and downloaded tools are isolated under ignored `.local/`.
 This is local container evidence, not production infrastructure verification.
+
+
+The test-created Lima home was later moved atomically from /tmp into ignored
+`.local/lima`, preserving the disk inode and verified DB/object hashes across an
+actual VM restart. `scripts/start_local_runtime.py` now uses this persistent home
+and private Docker CLI configuration. A transient inactive user Docker context
+created during the relocation was removed; the user's active context stayed
+`default`. This is not a physical-host reboot test or production deployment.

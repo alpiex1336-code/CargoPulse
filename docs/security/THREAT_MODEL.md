@@ -74,3 +74,7 @@ reviewed. It is not ASVS compliance or a complete Level 1 sign-off.
 
 Source: [OWASP ASVS v5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0),
 licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+The preserved OWASP source and derived assessment CSVs are attributed to OWASP ASVS
+v5.0.0 and made available under the same CC BY-SA 4.0 terms; assessment notes are
+scoped engineering evidence, not an OWASP endorsement or compliance certificate.
