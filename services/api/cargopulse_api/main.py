@@ -4,7 +4,6 @@ import csv
 import io
 import json
 import logging
-import secrets
 from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
@@ -44,7 +43,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import domain as d
 from .config import Settings
-from .db import DEV_IDENTITIES, configure, scope, seed_development, utcnow
+from .db import DEV_IDENTITIES, aware, configure, scope, seed_development, utcnow
 from .observability import (
     Telemetry,
     annotate,
@@ -56,9 +55,12 @@ from .security import (
     AppError,
     audit,
     authenticate,
+    cookie_name,
     create_session,
+    csrf_cookie,
     csrf_guard,
     digest,
+    existing_csrf,
     oidc_callback,
     oidc_login,
     require,
@@ -193,6 +195,7 @@ def create_app(settings: Settings | None = None):
         ) as span:
             try:
                 response = await boundary_response(request, call_next)
+                response.headers["Referrer-Policy"] = "no-referrer"
                 status = response.status_code
                 return response
             finally:
@@ -322,7 +325,12 @@ def create_app(settings: Settings | None = None):
         if not identity.enabled:
             raise AppError(403, "FORBIDDEN", "Identity is disabled")
         p = create_session(
-            db, identity, "development", response, config, request.cookies.get("cp_session", "")
+            db,
+            identity,
+            "development",
+            response,
+            config,
+            request.cookies.get(cookie_name(config, "session"), ""),
         )
         audit(
             db,
@@ -342,16 +350,10 @@ def create_app(settings: Settings | None = None):
         db=Depends(database, scope="function"),
         p=Depends(principal),
     ):
-        value = secrets.token_urlsafe(32)
-        request.state.session.csrf_hash = digest(value)
-        response.set_cookie(
-            "cp_csrf",
-            value,
-            secure=config.environment != "development",
-            samesite="strict",
-            httponly=False,
-            path="/",
-            max_age=config.session_seconds,
+        value = existing_csrf(request, request.state.session)
+        csrf_cookie(response, value, config)
+        response.headers["X-Session-Expires-In"] = str(
+            max(0, int((aware(request.state.session.expires_at) - utcnow()).total_seconds()))
         )
         return {"csrf": value}
 
@@ -371,8 +373,19 @@ def create_app(settings: Settings | None = None):
         p=Depends(principal),
     ):
         db.delete(request.state.session)
-        response.delete_cookie("cp_session", path="/")
-        response.delete_cookie("cp_csrf", path="/")
+        response.delete_cookie(
+            cookie_name(config, "session"),
+            path="/",
+            secure=config.environment != "development",
+            httponly=True,
+            samesite="lax",
+        )
+        response.delete_cookie(
+            cookie_name(config, "csrf"),
+            path="/",
+            secure=config.environment != "development",
+            samesite="strict",
+        )
         audit(
             db,
             tenant(p),
@@ -464,6 +477,15 @@ def create_app(settings: Settings | None = None):
     ):
         """Controlled ULD CSV: metadata is a full snapshot excluding cargo_units; nested cells are JSON."""
         require(p, "data_steward", "manager")
+        filename = file.filename or ""
+        if (
+            not 1 <= len(filename) <= 255
+            or filename.casefold() == ".csv"
+            or not filename.casefold().endswith(".csv")
+            or any(character in filename for character in ("/", "\\"))
+            or any(ord(character) < 32 or ord(character) == 127 for character in filename)
+        ):
+            raise AppError(422, "INVALID_CSV", "Choose a .csv file with a valid filename")
         if file.content_type not in ("text/csv", "application/csv"):
             raise AppError(422, "INVALID_CSV", "Only UTF-8 controlled CSV is accepted")
         raw = file.file.read(config.max_body_bytes + 1)
@@ -1000,6 +1022,7 @@ def create_app(settings: Settings | None = None):
             db.execute(text("SELECT 1"))
             # A reachable database with missing release tables/columns is not ready.
             db.execute(text("SELECT trace_context FROM solve_jobs LIMIT 0"))
+            db.execute(text("SELECT authentication_context_hash FROM sessions LIMIT 0"))
             dependencies[
                 "postgresql" if db.bind.dialect.name == "postgresql" else "sqlite_development"
             ] = "ok"

@@ -6,6 +6,9 @@ import re
 from pathlib import Path
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
+
+from .storage_xml import StrictResponseParserFactory, register_s3_xml_guard
 
 
 class PrivateObjects:
@@ -16,9 +19,13 @@ class PrivateObjects:
         self.s3 = None
         if self.bucket:
             import boto3
+            import botocore.session
             from botocore.config import Config
 
-            self.s3 = boto3.client(
+            session = botocore.session.get_session()
+            session.register_component("response_parser_factory", StrictResponseParserFactory())
+            register_s3_xml_guard(session)
+            self.s3 = boto3.Session(botocore_session=session).client(
                 "s3",
                 endpoint_url=self.endpoint or None,
                 config=Config(connect_timeout=3, read_timeout=3, retries={"max_attempts": 1}),
@@ -88,7 +95,7 @@ class PrivateObjects:
                     return False
                 digest.update(chunk)
             return digest.hexdigest() == expected
-        except (OSError, BotoCoreError, ClientError):
+        except (OSError, BotoCoreError, ClientError, ResponseParserError):
             return False
         finally:
             if source is not None:

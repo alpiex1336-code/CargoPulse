@@ -30,7 +30,10 @@ services:
       POSTGRES_USER: cargopulse
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/configure_local.py}
       POSTGRES_DB: cargopulse
-    volumes: [postgres:/var/lib/postgresql]
+    # A new volume prevents accidental glibc-to-musl physical cluster reuse.
+    volumes: [postgres_alpine:/var/lib/postgresql]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     healthcheck:
       test: [CMD-SHELL, "pg_isready -U cargopulse -d cargopulse"]
       interval: 3s
@@ -96,5 +99,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  postgres:
+  postgres_alpine:
   objects:

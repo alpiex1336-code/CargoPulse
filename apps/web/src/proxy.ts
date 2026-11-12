@@ -11,7 +11,7 @@ export function proxy(request: NextRequest) {
     `connect-src 'self'${development ? " ws: wss:" : ""}`,
     "font-src 'self'",
     "object-src 'none'",
-    "base-uri 'self'",
+    "base-uri 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
   ].join("; ");

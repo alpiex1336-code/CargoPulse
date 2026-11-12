@@ -1,55 +1,77 @@
 {
   "scanner": "Trivy 0.76.2",
-  "scope": "actual runtime image package findings; not unique exploit paths",
-  "release_gate": "BLOCKED",
+  "recorded_utc": "2026-11-12T05:34:55.363064+00:00",
+  "scope": "actual runtime image package findings; not unique exploit paths or certification",
+  "image_high_critical_gate": "PASS",
+  "public_release_gate": "BLOCKED_EXTERNAL_AND_REVIEW",
   "images": {
     "api": {
-      "image_identity": "sha256:9f098864022455d0f7d9889554a5fe71382ad3a13eef07e5da88906d5f4e3861",
-      "severities": {
-        "LOW": 67,
-        "HIGH": 47,
-        "MEDIUM": 84
+      "image_identity": "sha256:9cf0c09fa13a647693567599f5451ca519cf2047efe104c0c753d4ef3693be34",
+      "os": {
+        "Family": "debian",
+        "Name": "13.7"
       },
-      "high_or_critical_with_reported_fix": 0,
-      "critical_findings": []
+      "os_package_count": 18,
+      "severities": {
+        "MEDIUM": 44,
+        "LOW": 19,
+        "UNKNOWN": 14
+      },
+      "high_or_critical_findings": 0,
+      "gate_exit_code": 0,
+      "raw_report": "docs/evidence/security-final/api-image-audit.json",
+      "raw_sha256": "c8b8bad1abe252ffb33f897e7fdabb85c243c4452b6fbfae24c342504b44cf00"
     },
     "web": {
-      "image_identity": "sha256:b97897447413901ee7839ac50af7eebbbaa1779a6587b6b4e753bab881bb5214",
-      "severities": {
-        "LOW": 64,
-        "HIGH": 46,
-        "MEDIUM": 74
+      "image_identity": "sha256:863d7eced8da07b5970629c6dbcad1c466ae456b985af5abc122d09e99139d8f",
+      "os": {
+        "Family": "debian",
+        "Name": "13.7"
       },
-      "high_or_critical_with_reported_fix": 0,
-      "critical_findings": []
+      "os_package_count": 9,
+      "severities": {
+        "MEDIUM": 43,
+        "LOW": 19,
+        "UNKNOWN": 9
+      },
+      "high_or_critical_findings": 0,
+      "gate_exit_code": 0,
+      "raw_report": "docs/evidence/security-final/web-image-audit.json",
+      "raw_sha256": "9d0eb6240529b191dbeb4f690f0783c061657942f3dc51b2add66981b61fbb4e"
     },
     "postgres": {
-      "image_identity": "sha256:e833fa4f2aadb8e93fb4c56a7a131abff194d1b142ba99eab73fcef2fc0b218c",
-      "severities": {
-        "LOW": 141,
-        "HIGH": 80,
-        "MEDIUM": 130,
-        "CRITICAL": 1
+      "image_identity": "sha256:07b174247e8b27ee2c6e66c8edd418b3f1d3de6907c27634f3e8ffb12bb1e1d3",
+      "os": {
+        "Family": "alpine",
+        "Name": "3.24.4"
       },
-      "high_or_critical_with_reported_fix": 0,
-      "critical_findings": [
-        {
-          "id": "CVE-2026-6653",
-          "package": "libxml2",
-          "installed": "2.12.7+dfsg+really2.9.14-2.1+deb13u3",
-          "fixed_version": null,
-          "status": "affected",
-          "source": "https://avd.aquasec.com/nvd/cve-2026-6653"
-        }
-      ]
+      "os_package_count": 53,
+      "severities": {},
+      "high_or_critical_findings": 0,
+      "gate_exit_code": 0,
+      "raw_report": "docs/evidence/security-final/postgres-image-audit.json",
+      "raw_sha256": "d053291b86b2e13224ee6c60c014d42b32923efc8890e83063a06f4ffd1f96dc"
     },
     "redis": {
       "image_identity": "sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041",
+      "os": {
+        "Family": "alpine",
+        "Name": "3.22.8"
+      },
+      "os_package_count": 22,
       "severities": {
         "MEDIUM": 1
       },
-      "high_or_critical_with_reported_fix": 0,
-      "critical_findings": []
+      "high_or_critical_findings": 0,
+      "gate_exit_code": 0,
+      "raw_report": "docs/evidence/security-final/redis-image-audit.json",
+      "raw_sha256": "7d0fda95f466e5879d850953be4bcc6ebdc0df0d7043705778a7fb610f225184"
     }
+  },
+  "db_metadata": {
+    "Version": 2,
+    "NextUpdate": "2026-11-13T01:03:48.608294356Z",
+    "UpdatedAt": "2026-11-12T01:03:48.608294617Z",
+    "DownloadedAt": "2026-11-12T05:30:02.936664Z"
   }
 }

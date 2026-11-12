@@ -1,13 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { hideSession, confirmDevelopmentSignIn, prepareOrganisationSignIn } from "@/lib/session-boundary";
 import { LocaleSwitch, useLocale } from "./locale";
 import { ErrorNotice } from "./ui";
 export function Login({ development }: { development: boolean }) {
   const { t } = useLocale();
-  const router = useRouter();
   const [identity, setIdentity] = useState("controller");
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
@@ -15,6 +14,7 @@ export function Login({ development }: { development: boolean }) {
     event.preventDefault();
     setError(undefined);
     setBusy(true);
+    hideSession("signin");
     try {
       if (new URLSearchParams(location.search).has("switch")) {
         try { await api("/auth/logout", { method: "POST" }); }
@@ -26,16 +26,29 @@ export function Login({ development }: { development: boolean }) {
         method: "POST",
         body: { identity_id: identity },
       });
+      await confirmDevelopmentSignIn();
       const next = new URLSearchParams(location.search).get("next");
-      router.replace(
+      window.location.replace(
         next &&
           /^\/(operations|policies|audit|evidence|plans)([/?]|$)/.test(next)
           ? next
           : "/operations",
       );
-      router.refresh();
     } catch (e) {
       setError(e);
+      setBusy(false);
+    }
+  }
+  async function organisationSignin(event: React.MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setError(undefined);
+    setBusy(true);
+    try {
+      await prepareOrganisationSignIn();
+      window.location.assign("/api/v1/auth/login");
+    } catch (error) {
+      setError(error);
       setBusy(false);
     }
   }
@@ -76,7 +89,7 @@ export function Login({ development }: { development: boolean }) {
             "請使用已配置的機構帳戶。服務將驗證您的租戶及權限。",
           )}
         </p>
-        <a className="button primary wide" href="/api/v1/auth/login">
+        <a className="button primary wide" href="/api/v1/auth/login" onClick={organisationSignin} aria-disabled={busy}>
           {t("Continue with organisation SSO", "使用機構 SSO 繼續")}{" "}
           <span aria-hidden="true">↗</span>
         </a>

@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:ca5a38dc-58c9-4fe1-93ce-7f29dd809878",
+  "serialNumber": "urn:uuid:f8d1f8bb-51d9-4732-84b8-fb1f111eae19",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-10T13:07:10+00:00",
+    "timestamp": "2026-11-12T05:30:59+00:00",
     "tools": {
       "components": [
         {
@@ -22,7 +22,7 @@
     "component": {
       "bom-ref": "pkg:oci/redis@sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041?arch=arm64&repository_url=index.docker.io%2Flibrary%2Fredis",
       "type": "container",
-      "name": "redis:8.2.11-alpine@sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041",
+      "name": "sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041",
       "purl": "pkg:oci/redis@sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041?arch=arm64&repository_url=index.docker.io%2Flibrary%2Fredis",
       "properties": [
         {
@@ -82,7 +82,7 @@
   },
   "components": [
     {
-      "bom-ref": "862594d9-ad46-4912-b7be-551bed8c70bd",
+      "bom-ref": "a1c693b1-7b56-4120-83af-dc90a7e12a42",
       "type": "operating-system",
       "name": "alpine",
       "version": "3.22.8",
@@ -1190,7 +1190,7 @@
   ],
   "dependencies": [
     {
-      "ref": "862594d9-ad46-4912-b7be-551bed8c70bd",
+      "ref": "a1c693b1-7b56-4120-83af-dc90a7e12a42",
       "dependsOn": [
         "pkg:apk/alpine/.redis-rundeps@20261105.191449?arch=noarch&distro=3.22.8",
         "pkg:apk/alpine/alpine-baselayout@3.7.0-r0?arch=aarch64&distro=3.22.8",
@@ -1346,7 +1346,7 @@
     {
       "ref": "pkg:oci/redis@sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041?arch=arm64&repository_url=index.docker.io%2Flibrary%2Fredis",
       "dependsOn": [
-        "862594d9-ad46-4912-b7be-551bed8c70bd"
+        "a1c693b1-7b56-4120-83af-dc90a7e12a42"
       ]
     }
   ],

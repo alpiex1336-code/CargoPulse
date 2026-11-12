@@ -104,8 +104,8 @@ try:
             "-Fc",
             stdout=output,
         )
-    # A stopped API cannot execute tar. A one-shot read-only service shares the
-    # private volume; its output is a private host backup, never a public asset.
+    # A one-shot read-only Python service shares the private volume. The minimal
+    # runtime has no shell/tar CLI; its output remains a private host backup.
     objects = private / "objects.tar"
     fd = os.open(objects, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as output:
@@ -115,12 +115,11 @@ try:
             "--no-deps",
             "-T",
             "api",
-            "tar",
-            "-C",
-            "/var/lib/cargopulse/objects",
-            "-cf",
-            "-",
-            ".",
+            "python",
+            "-c",
+            "import sys, tarfile; "
+            "archive = tarfile.open(fileobj=sys.stdout.buffer, mode='w|'); "
+            "archive.add('/var/lib/cargopulse/objects', arcname='.'); archive.close()",
             stdout=output,
         )
     backed_up_seconds = time.monotonic() - started

@@ -1,126 +1,124 @@
 # CargoPulse verification report
 
-## Final executed application checks
+## Current executed checks
 
-On 2026-11-10, Python 3.12.16 ran the complete integrated suite against isolated
-PostgreSQL 18.6 databases, actual Redis and the live standalone web boundary:
-**180 passed, zero failures/skips/xfails, 77.35s**. One upstream Starlette/httpx
-TestClient deprecation warning remains; it is not hidden or counted as a failure.
-Raw output: `docs/evidence/pytest-final.txt`; JUnit: `pytest-final.xml`.
+On 2026-11-12 (Hong Kong), Python 3.12.16 ran the full integrated suite against
+three isolated PostgreSQL 18.6 databases, actual Redis and the standalone candidate
+web boundary: **263 passed, zero failed/skipped/xfail, 87.16s**. One existing
+Starlette/httpx TestClient deprecation warning remains. Raw output and JUnit:
+`docs/evidence/security-final/pytest.txt` and `pytest.xml`.
 
-- backend: 52 tests.
-- contracts: 11 tests.
-- observability: 17 tests.
-- optimizer: 34 tests.
-- release_math_final: 9 tests.
-- release_math_qa: 16 tests.
-- release_qa: 21 tests.
-- validation: 20 tests.
+The suite contains 135 backend, 11 contract, 17 observability, 34 optimizer,
+9 final numerical review, 16 numerical QA, 21 release QA and 20 validation tests.
+The 83 added backend cases comprise 25 OIDC-assurance, 13 cookie/CSRF, 5 actual
+PostgreSQL session-security, 14 input/privacy, 2 expiry-metadata and 24 SDK XML cases.
+SQLite/ASGI tests are not represented as PostgreSQL concurrency or real IdP tests.
 
-The five real Chrome/Playwright tests against the final container stack on
-http://localhost:3000 passed in **48.3s**. They used real HTTP/database/worker state,
-not mocked APIs. The 140-ULD journey validates and commits a source, creates a
-scenario, inspects exclusions/urgency with actual keyboard tab navigation, solves
-and compares, reads independent PASS, downloads a PDF and records an exact-hash
-human decision, then reads audit. Other cases verify anonymous guards/Chinese login,
-four supported widths, skip/focus/text-filter behavior and public evaluation
-notices without exposing protected data. See `docs/evidence/browser-final.txt`.
+Final immutable local API/web images passed **14 Chrome/Playwright tests** on
+http://localhost:3000; CLI reported 1.0m. The original five use real service state:
+140-ULD intake/commit/scenario/solve/independent-PASS/review/decision/audit/PDF,
+anonymous/Chinese guards, four viewport widths, keyboard/focus and public notices.
+Actual backend/worker/database traffic supplies their results, without mocked API
+answers. Axe checks on tested states found zero violations; this is automated
+coverage, not a complete accessibility assessment. Native macOS select popup
+keyboard behavior remains the previously documented automation limitation.
 
-Axe WCAG 2 A/AA and 2.1 AA checks found zero violations on the tested login,
-operations, urgency, plan, audit and public-notice states. This is automated smoke
-coverage, not a complete accessibility or assistive-technology assessment. Native
-macOS select popups cannot be controlled by Playwright keyboard events; keyboard
-focus/text/custom-tab keys are exercised directly and native selection uses the
-supported selectOption API. The limitation was verified against the Playwright
-maintainer's issue #28860 and documented rather than called a passing native-key test.
+Eight session cases exercise real login/logout/401, cross-tab and offline behavior,
+with explicit injected logout transport failure, four-second TTL metadata,
+persisted-page events and recorded provider navigation. DOM nodes detach, old
+sessions stay hidden after reconnect/reload, JSON CSRF ignores a wrong cookie, and
+a failed logout never says revoked. The TTL probe leaves the real server session
+valid; it is not a full-duration expiry test. Event injection is not native BFCache
+admission, and a callback-equivalent fresh development session is not live OIDC.
+The remaining real-browser case verifies no-referrer and actual CSP base blocking.
+Raw output: `docs/evidence/security-final/browser-main.txt`.
 
-Screenshots in `apps/web/evidence` show actual core screens at widths 768, 1280,
-1440 and 1920. The actual downloaded PDF was rendered page-by-page and visually
-inspected: both pages retain synthetic/no-write labels, metric provenance and
-readable hashes without clipping or splitting a metric block. PDF tagging/screen-
-reader accessibility has not been established.
+The final downloaded two-page PDF was rendered and both pages visually inspected:
+synthetic/no-write labels, four metrics/denominators/lineage and complete hashes
+remain readable without clipping or metric-block splitting. PDF is untagged;
+screen-reader accessibility is not established. Actual screenshots/download are
+in `apps/web/evidence`; renderer metadata is in `security-final/pdf-info.txt`.
 
-## Safety, authority and persistence
+## Authentication, parser and database evidence
 
-Independent QA baseline failures are preserved, including uploaded policy
-publication, lost artifacts, exhausted lease state, inconsistent token azp, forged
-computed metrics and future snapshot evidence. They are historical failures, not
-expected-failure tests; corrected invariants pass in the final suite. A later lead
-reproduction found development sessions surviving adapter disable/environment
-changes; both failing cases were retained and corrected. Readiness rejects a
-reachable but unmigrated database. Keyboard skip focus was also corrected.
+Independent base reproductions CP-ASVS-001/002 were actual defects, not passing
+security controls. Corrected source retains only verified issuer/ACR assurance and
+rechecks it after role changes. Missing/weak/stale legacy context fails privileged
+requests. Raw SQL disable transactionally deletes sessions, preserving other
+identities/tenants and rollback semantics. Actual PostgreSQL locks demonstrate
+both creation/disable orderings; restricted operators fail/roll back without
+session DELETE rights. The app retains read-only directory privileges. Schema
+0004-to-0005 upgrade, NULL legacy values and guarded downgrade are exercised.
 
-PostgreSQL tests use a real non-owner/non-BYPASSRLS role, scoped transactions,
-immutable history triggers, actual races/fencing and per-tenant admission/fairness.
-SQLite tests are explicitly not PostgreSQL/RLS/concurrency evidence. OIDC tests use
-real RSA signatures and recorded provider transport; no enterprise IdP acceptance
-is claimed. Separate processes and a real OTLP/HTTP protobuf receiver verify trace
-continuity, nullable legacy trace context, metrics and log redaction.
+Production prefix/path/domain/secure cookie transitions and read-only stable CSRF
+are tested. New metadata never renews expiry. Filename/content checks and callback
+log/span/referrer canaries are separate executable evidence. Recorded S3 HTTP
+responses run through actual pinned SDK clients, including the earlier embedded-
+error parse, DTD/entity/encoding/malformed/oversize cases and unaffected raw blobs.
+They establish neither real S3/IAM/TLS/SSE nor every third-party debug-log path.
+Reports 17, 18, 19 and 21 retain implementation and scope details.
 
-Actual local container outage/restart and backup/restore evidence is in
-`docs/evidence/runtime-durability.json`, `RESTORE_DRILL.md` and their machine-readable
-reports. Managed PITR, cloud storage recovery and production RPO/RTO remain unproven.
+All existing nonowner FORCE-RLS/immutable-history, known-ID BOLA, role, exact hash,
+lease/idempotency races, policy provenance, physical/metric mutations and real
+separate-process OTLP receiver tests remain enabled. No skipped integration test
+is counted as a pass. The original contracts/types regenerated without drift.
 
-## Science and build evidence
+## Runtime, image and recovery evidence
 
-The current benchmark contains **585 actual complete plans**, all independently
-validated: 450 mixed plans (30 seeds at five sizes, three policies) plus 135 negative
-controls. Raw data, summaries, full compressed JSON plans and fingerprints are
-retained. See `docs/evidence/11-benchmarks.md`. Sparse old 90-run archives remain a
-separate historical cohort; their original timings are not current-runtime claims.
+All four exact final images passed full Trivy scans and separate HIGH/CRITICAL
+exit-code gates, retaining detected OS packages, with no ignore/unfixed waiver.
+Raw findings, scanner DB metadata and image SBOMs are retained. Remaining findings
+are documented in SECURITY_REVIEW.md; package audits do not clear OS findings.
+Fresh pip-audit/npm audit report no known advisories within their package scope.
 
-Canonical OpenAPI/JSON schemas and generated TS were regenerated without contract
-drift. Ruff standard and selected security rules, TypeScript checking, native Next
-production build, actual Docker builds and bounded tracked-secret/conflict checks
-passed. Actionlint 1.7.12 checked the workflow syntax/expressions with shellcheck
-integration disabled; this is not a hosted CI run. The production Compose template
-passed `config --quiet` with reserved placeholders; no production service started.
+Actual minimal API/web builds, TypeScript, Ruff standard/selected security checks,
+contract generation and local actionlint pass. The bounded DTD-rejecting XMLParser
+has one explained S314 line annotation; no global parser rule is disabled. CI now
+builds the same hardened PostgreSQL fixture on loopback rather than the previous
+Debian image. Hosted CI has not run. Production Compose parses with reserved
+placeholders only; no production service is started.
 
-An additional blanket Ruff security diagnostic including tests exited 1 with
-528 S101 assertion findings in tests and verification/drill tools. It is not
-reported as passing. The configured CI security command, which excludes S101 and
-the test tree, passed; standard lint and TypeScript checking also passed in the
-final support-file check. See `docs/evidence/static-checks-final.json` for commands
-and the diagnostic counts. No application finding was waived by changing CI.
+The local glibc-to-musl logical migration, pre-write rollback and post-write fault
+preservation are separate from the final schema0005 promotion. All main table/
+object digests were compared before new traffic. Final restart durability passed;
+new isolated restore matched all 15 tables and 11 objects, then an ASGI app using
+only restored objects/DB read 11 scenarios and blocked 23 stale plans. No cloud
+PITR, intended-region RPO/RTO or host-reboot claim follows. See RESTORE_DRILL.md.
+Independent final offline artifact review checks every manifest hash, static ELF
+closure, metadata/license, NSS/CA/timezone and nonroot file access; it never starts
+a container and is not runtime E2E. See evidence22.
 
-Initial route moves left stale generated Next types; a real production build
-regenerated them and the subsequent typecheck passed. Native select keyboard probe
-failures were a documented automation limitation. Earlier client-CSRF, least-
-privilege lock and standalone launch defects are recorded in milestone evidence;
-the final executable flows above pass after their fixes.
+## Failed checks retained and corrected
 
-## Release limits
+The first integrated run had **259 passes, 4 failures**: the historical migration
+test expected current ORM assurance in frozen0001 and still expected head0004;
+its early failure left two later observability cases without oidc_flows. The test
+now explicitly distinguishes later columns, checks head0005/nullable assurance and
+still validates the entire frozen schema. The corrected full run passes all263.
 
-Image vulnerability scans remain a failing release gate, including the PostgreSQL
-libxml2 critical finding and Debian HIGH findings. No ASVS compliance or blanket
-security clearance is asserted. No public availability, real IdP, hosted alerts,
-legal/retention review, hosting/cost approval or hosted CI green is established.
-The independent second-person clean-volume installation passed within the local
-scope described below; the earlier lead-run fallback remains historical evidence.
-`RELEASE_REPORT.md` retains the formal BLOCKED public-release verdict.
+The first candidate browser run had **13 passes, 1 failure**: Chrome represented
+an omitted referrer as an empty string rather than undefined. The assertion now
+requires no referrer content and the actual header/CSP case passes; the full final
+main run then passes all14. Initial default-browser launch, native build/dependency
+copy, minimal-runtime/CA and SDK guard-ordering failures remain separately labelled.
+An initial restored-ASGI probe called unsupported GET/scenarios and received405;
+it now uses the documented events feed and passed on both tenants. A contract-
+export attempt omitted documented PYTHONPATH; it was rerun correctly without DTO
+drift. These are not hidden, waived, or counted as application/security passes.
 
-## Additional final independent review
+## Historical computation and release limits
 
-The independent clean-volume install/runbook check at e40c676 passed with actual
-8-ULD HTTP optimization, decision/exports, non-owner PostgreSQL SQL checks, eight
-known cross-tenant read denials plus a decision denial, Redis outage and full-stack
-stop/start persistence. This is second-person local evidence, not new-host/cold-
-download or production acceptance. See docs/evidence/10-independent-install.md.
+The preserved 2026-11-10 native benchmark contains **585 complete independently
+validated plans**: 450 mixed and 135 negative controls. It was not rerun on the
+new images. Optimizer/independent verifier source is unchanged; no hosted/cold/
+concurrent/SLA claim is inferred. Earlier 90-run archives retain their old scope.
+The independent e40c676 clean install and numerical review remain historical;
+new exact-image second-person installation in evidence23 passed fresh0005/RLS,
+the8-ULD real HTTP journey, known-ID denials, byte-identical restart persistence
+and one Chrome supplement. The operator's frontend authorship is disclosed;
+their Chrome execution is not independent security review of their own code.
 
-The final third-layer numerical review added nine small deterministic tests and
-found no new reproducible defect in the four emitted Recover metrics. It verified
-zero denominators, exact frozen/service obligations, multi-leg semantics, pruning,
-objective-versus-delay separation, metadata integrity and snapshot causality. It
-did not repeat the 585-run benchmark or certify physical cold-chain continuity.
-
-A separate test-utility guard now rejects destructive database-reset URLs unless
-they exactly identify the documented isolated loopback fixture. Query overrides,
-substring-only names, owner-role URLs and embedded passwords are rejected before
-a connection is made. This changes test tooling, not the deployed application.
-The combined 180-test result above includes these 18 additional tests.
-
-The task-owned local VM was quiesced, moved from temporary storage to persistent
-ignored `.local/lima`, actually restarted, and then checked: all 15 table row counts/
-digests and all 8 private object hashes were identical, with readiness 200. This is
-VM-restart evidence, not a physical-host reboot or production availability/RPO/RTO
-claim. The fixed local-runtime helper was actually executed; see persistent-runtime.json.
+Public L1 remains BLOCKED: real IdP, intended hosting/TLS/private storage/encryption,
+hosted CI/alerts/cloud restore, legal/retention, accountable remediation ownership
+and final release acceptance are unverified. ASVS triage is not compliance. No
+Protect, airline feed or external operational write was enabled or performed.

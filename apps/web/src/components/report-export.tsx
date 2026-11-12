@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
+import { sessionFetch } from "@/lib/session-boundary";
 import { useLocale } from "./locale";
 import { ErrorNotice } from "./ui";
 export function ReportExport({ id }: { id: string }) {
@@ -12,7 +13,7 @@ export function ReportExport({ id }: { id: string }) {
     setBusy(true);
     setError(undefined);
     try {
-      const result = await fetch(
+      const result = await sessionFetch(
         `/api/v1/reports/${encodeURIComponent(id)}/export?format=${format}`,
         { credentials: "same-origin", cache: "no-store" },
       );

@@ -1,6 +1,7 @@
 """Local grants, revocable sessions, OIDC code/PKCE and append-only audit."""
 
 import hashlib
+import hmac
 import secrets
 from datetime import timedelta
 from urllib.parse import urlencode, urlparse
@@ -16,6 +17,9 @@ from sqlalchemy import select
 from .db import aware, lock_tenant, scope, utcnow
 from .runtime_tables import OIDCFlow
 from .tables import AuditRow, Identity, SessionRow
+
+PRIVILEGED_ROLES = frozenset({"controller", "manager", "data_steward", "tenant_admin"})
+CSRF_PURPOSE = b"cargopulse.csrf.v1"
 
 
 class AppError(Exception):
@@ -57,9 +61,46 @@ def audit(db, tenant, actor, action, resource, outcome, correlation, details="")
     return row
 
 
+def cookie_name(settings, kind):
+    name = "cp_" + kind
+    if settings.environment == "development":
+        return name
+    return ("__Secure-" if kind == "oidc_binding" else "__Host-") + name
+
+
+def derived_csrf(secret):
+    return hmac.new(secret.encode(), CSRF_PURPOSE, hashlib.sha256).hexdigest()
+
+
+def csrf_cookie(response, token, settings):
+    response.set_cookie(
+        cookie_name(settings, "csrf"),
+        token,
+        secure=settings.environment != "development",
+        httponly=False,
+        samesite="strict",
+        path="/",
+        max_age=settings.session_seconds,
+    )
+
+
+def existing_csrf(request, row):
+    settings = request.app.state.settings
+    # Authentication already verified the server-selected session cookie. A GET
+    # may recover its original token, but must never rotate server-side state.
+    secret = request.cookies.get(cookie_name(settings, "session"), "").partition(".")[2]
+    value = derived_csrf(secret)
+    if secrets.compare_digest(digest(value), row.csrf_hash):
+        return value
+    legacy = request.cookies.get(cookie_name(settings, "csrf"), "")
+    if legacy and secrets.compare_digest(digest(legacy), row.csrf_hash):
+        return legacy
+    raise AppError(401, "UNAUTHENTICATED", "Sign in again to establish a recoverable CSRF token")
+
+
 def session_cookie(response, token, settings):
     response.set_cookie(
-        "cp_session",
+        cookie_name(settings, "session"),
         token,
         httponly=True,
         secure=settings.environment != "development",
@@ -69,7 +110,40 @@ def session_cookie(response, token, settings):
     )
 
 
-def create_session(db, identity, mode, response, settings, previous_token=""):
+def require_session_assurance(mode, roles, authentication_context_hash, settings):
+    if mode == "oidc" and PRIVILEGED_ROLES.intersection(roles):
+        expected_context = canonical_hash(
+            {"issuer": settings.oidc_issuer, "acr": settings.oidc_required_acr}
+        )
+        if (
+            not settings.oidc_required_acr
+            or not authentication_context_hash
+            or not secrets.compare_digest(authentication_context_hash, expected_context)
+        ):
+            raise AppError(
+                401, "MFA_REQUIRED", "Sign in again with the configured privileged MFA context"
+            )
+
+
+def create_session(
+    db, identity, mode, response, settings, previous_token="", *, authentication_context_hash=None
+):
+    # Share the existing tenant transaction lock with account disable triggers.
+    # A plain SELECT preserves the read-only directory grants of the app role.
+    scope(db, identity.tenant_id)
+    lock_tenant(db, identity.tenant_id)
+    identity = db.scalar(
+        select(Identity)
+        .where(
+            Identity.id == identity.id,
+            Identity.tenant_id == identity.tenant_id,
+            Identity.enabled.is_(True),
+        )
+        .execution_options(populate_existing=True)
+    )
+    if not identity:
+        raise AppError(401, "UNAUTHENTICATED", "Identity is no longer enabled")
+    require_session_assurance(mode, identity.roles, authentication_context_hash, settings)
     # Rotate the presenting browser session on every successful authentication.
     # Parse tenant context independently so a permitted account switch also revokes
     # the old cookie without granting cross-tenant directory access.
@@ -92,7 +166,8 @@ def create_session(db, identity, mode, response, settings, previous_token=""):
             db.delete(previous)
             db.flush()
     scope(db, identity.tenant_id)
-    secret, csrf = secrets.token_urlsafe(40), secrets.token_urlsafe(32)
+    secret = secrets.token_urlsafe(40)
+    csrf = derived_csrf(secret)
     db.add(
         SessionRow(
             tenant_id=identity.tenant_id,
@@ -101,25 +176,19 @@ def create_session(db, identity, mode, response, settings, previous_token=""):
             csrf_hash=digest(csrf),
             expires_at=utcnow() + timedelta(seconds=settings.session_seconds),
             auth_mode=mode,
+            authentication_context_hash=authentication_context_hash,
         )
     )
     session_cookie(response, identity.tenant_id + "." + secret, settings)
-    response.set_cookie(
-        "cp_csrf",
-        csrf,
-        secure=settings.environment != "development",
-        httponly=False,
-        samesite="strict",
-        path="/",
-        max_age=settings.session_seconds,
-    )
+    csrf_cookie(response, csrf, settings)
     return Principal(
         subject=identity.subject, tenant_id=identity.tenant_id, roles=identity.roles, auth_mode=mode
     )
 
 
 def authenticate(request: Request, db):
-    token = request.cookies.get("cp_session", "")
+    settings = request.app.state.settings
+    token = request.cookies.get(cookie_name(settings, "session"), "")
     try:
         tenant, secret = token.split(".", 1)
         from uuid import UUID
@@ -135,7 +204,6 @@ def authenticate(request: Request, db):
     )
     if not row or aware(row.expires_at) <= utcnow():
         raise AppError(401, "UNAUTHENTICATED", "Session is expired or revoked")
-    settings = request.app.state.settings
     if row.auth_mode == "development" and (
         settings.environment != "development" or not settings.development_auth
     ):
@@ -147,6 +215,11 @@ def authenticate(request: Request, db):
     )
     if not identity:
         raise AppError(401, "UNAUTHENTICATED", "Identity is no longer enabled")
+    # Live local grants may change after login. Privilege requires the assurance
+    # verified at that login to satisfy the current issuer and MFA policy.
+    require_session_assurance(
+        row.auth_mode, identity.roles, row.authentication_context_hash, settings
+    )
     principal = Principal(
         subject=identity.subject, tenant_id=tenant, roles=identity.roles, auth_mode=row.auth_mode
     )
@@ -218,7 +291,7 @@ def oidc_login(request, db):
         query["acr_values"] = settings.oidc_required_acr
     response = RedirectResponse(metadata["authorization_endpoint"] + "?" + urlencode(query), 302)
     response.set_cookie(
-        "cp_oidc_binding",
+        cookie_name(settings, "oidc_binding"),
         binding,
         httponly=True,
         secure=True,
@@ -236,7 +309,7 @@ def oidc_callback(request, db, code, state):
         not flow
         or aware(flow.expires_at) <= utcnow()
         or not secrets.compare_digest(
-            flow.browser_hash, digest(request.cookies.get("cp_oidc_binding", ""))
+            flow.browser_hash, digest(request.cookies.get(cookie_name(settings, "oidc_binding"), ""))
         )
     ):
         raise AppError(401, "OIDC_STATE_INVALID", "OIDC state or browser binding is invalid")
@@ -296,18 +369,30 @@ def oidc_callback(request, db, code, state):
             raise AppError(
                 403, "IDENTITY_NOT_PROVISIONED", "No approved local identity grant exists"
             )
-        privileged = {"controller", "manager", "data_steward", "tenant_admin"}
-        if privileged.intersection(identity.roles) and (
+        if PRIVILEGED_ROLES.intersection(identity.roles) and (
             not settings.oidc_required_acr or claims.get("acr") != settings.oidc_required_acr
         ):
             raise AppError(403, "MFA_REQUIRED", "The configured privileged MFA context is required")
+        # Persist only a digest of validated assurance, never the JWT or raw claims.
+        authentication_context_hash = canonical_hash(
+            {
+                "issuer": claims["iss"],
+                "acr": claims["acr"] if isinstance(claims.get("acr"), str) else None,
+            }
+        )
     except AppError:
         raise
     except (jwt.PyJWTError, httpx.HTTPError, KeyError, ValueError, TypeError):
         raise AppError(401, "OIDC_TOKEN_INVALID", "OIDC token validation failed") from None
     response = RedirectResponse(settings.app_base_url + "/", 302)
     principal = create_session(
-        db, identity, "oidc", response, settings, request.cookies.get("cp_session", "")
+        db,
+        identity,
+        "oidc",
+        response,
+        settings,
+        request.cookies.get(cookie_name(settings, "session"), ""),
+        authentication_context_hash=authentication_context_hash,
     )
     audit(
         db,
@@ -318,5 +403,11 @@ def oidc_callback(request, db, code, state):
         "SUCCESS",
         request.state.correlation_id,
     )
-    response.delete_cookie("cp_oidc_binding", path="/api/v1/auth/callback")
+    response.delete_cookie(
+        cookie_name(settings, "oidc_binding"),
+        path="/api/v1/auth/callback",
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
     return response

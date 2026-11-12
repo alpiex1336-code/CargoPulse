@@ -1,21 +1,26 @@
 {
   "api": {
-    "image_config_id": "sha256:9f098864022455d0f7d9889554a5fe71382ad3a13eef07e5da88906d5f4e3861",
+    "image_config_id": "sha256:9cf0c09fa13a647693567599f5451ca519cf2047efe104c0c753d4ef3693be34",
     "configured_user": "10001:10001",
     "read_only_root": "true"
   },
   "worker": {
-    "image_config_id": "sha256:9f098864022455d0f7d9889554a5fe71382ad3a13eef07e5da88906d5f4e3861",
+    "image_config_id": "sha256:9cf0c09fa13a647693567599f5451ca519cf2047efe104c0c753d4ef3693be34",
+    "configured_user": "10001:10001",
+    "read_only_root": "true"
+  },
+  "migrate": {
+    "image_config_id": "sha256:9cf0c09fa13a647693567599f5451ca519cf2047efe104c0c753d4ef3693be34",
     "configured_user": "10001:10001",
     "read_only_root": "true"
   },
   "web": {
-    "image_config_id": "sha256:b97897447413901ee7839ac50af7eebbbaa1779a6587b6b4e753bab881bb5214",
+    "image_config_id": "sha256:863d7eced8da07b5970629c6dbcad1c466ae456b985af5abc122d09e99139d8f",
     "configured_user": "node",
     "read_only_root": "true"
   },
   "postgres": {
-    "image_config_id": "sha256:e833fa4f2aadb8e93fb4c56a7a131abff194d1b142ba99eab73fcef2fc0b218c",
+    "image_config_id": "sha256:07b174247e8b27ee2c6e66c8edd418b3f1d3de6907c27634f3e8ffb12bb1e1d3",
     "configured_user": "postgres",
     "read_only_root": "false"
   },

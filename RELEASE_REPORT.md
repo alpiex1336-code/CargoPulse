@@ -1,102 +1,105 @@
 # CargoPulse release gate
 
-**Public L1 release: BLOCKED. Recover is implemented, persistently running locally
-and verified within the scopes below. No public deployment, remote Git push or
-airline connection/write was performed. Protect is disabled.**
+**Public L1 release: BLOCKED. Recover is implemented and running locally.
+The final image HIGH/CRITICAL gate now passes; public release remains unapproved.**
 
-All original planning documents and reference PDF pages were read before coding.
-Canonical contracts and 11 contract tests were frozen before exact shared Git
-worktree delegation. Architecture and source evidence are in `docs/SOURCE_AUDIT.md`,
-`docs/CONTRACTS.md`, ADRs and milestone evidence 01-12.
+No remote Git push, public deployment, airline connection or operational write was
+performed. Protect remains disabled. The original planning package and every
+reference PDF page were read before implementation; canonical contracts and
+11 tests were frozen before exact shared-worktree delegation.
 
-## Actual software evidence
+## Current executed milestone
 
-- Next.js operator workspace, FastAPI, PostgreSQL, durable leased queue/outbox,
-  private immutable source artifacts, HiGHS, independent physical/metric verifier,
-  reviewed policy registry, in-app decisions, audit and JSON/CSV/PDF exports.
-- Full Python suite: **180 passed**, no skipped/expected failures, 77.35s; one
-  upstream test-client deprecation warning. Actual PostgreSQL/Redis, recorded-RSA
-  OIDC, separate-process OTLP and live web boundary tests are included.
-- Real final-container Chrome flow: **5 passed**, 48.3s at localhost:3000. Includes
-  140 ULD intake/solve/review/decision/export, keyboard navigation, four viewport
-  widths, automated axe checks and public evaluation notices. See TEST_REPORT.md.
-- Current native benchmark: **585/585 plans independently validated**. Five sizes,
-  30 mixed seeds and separate three-seed negative controls. These are synthetic
-  warm-library measurements, not hosted/cold/concurrent performance or an SLA.
-- Actual Redis-outage/API/worker restart drill and separate-database backup restore
-  passed. Immutable history/object hashes were verified, restored sessions cleared,
-  pending work reconciled and stale approvals blocked. See RESTORE_DRILL.md.
-- Locked dependency builds, actual local containers, generated contracts/types,
-  selected static/security checks, package audits, image SBOMs and raw image scans.
-  Workflow syntax passed actionlint; no hosted CI execution is claimed.
+On 2026-11-12 (Hong Kong), the integrated security candidate passed **263 Python
+tests**, zero failures/skips/xfails, in 87.16s with one upstream test-client
+warning. Tests include real PostgreSQL/Redis, signed RSA with recorded OIDC
+transport, true session/disable races, separate-process OTLP and the live web
+boundary. The final deployed local images passed **14 Chrome tests** at
+localhost:3000 (CLI: 1.0m), including the full 140-ULD Recover flow, decisions,
+PDF, keyboard/viewports/axe and new session-privacy/header coverage.
 
-Independent QA reproductions were fixed, including policy provenance, source loss,
-lease exhaustion, azp, metric forgery and future evidence. Lead regressions also
-cover session rotation, disabling existing development sessions, unmigrated
-readiness and keyboard skip focus. Historical failures are explicitly retained.
+Two independently reproduced session defects are fixed: weak authentication
+cannot acquire privileged authority after local promotion, and disable/re-enable
+cannot revive old sessions. Migration 0005 preserves legacy NULL assurance,
+serializes creation/revocation and refuses unsafe downgrade. Cookie-prefix,
+read-only stable CSRF, no-referrer/CSP, CSV filename, strict S3 protocol XML and
+client private-DOM lifecycle changes have executed evidence. Some browser cases
+explicitly inject failure/TTL/events/provider navigation; they are not live IdP,
+native BFCache or actual full-session-lifetime acceptance.
 
-## Formal gate status
+All four exact runtime images pass actual Trivy HIGH/CRITICAL gates without
+ignore/unfixed waivers. Lower findings remain: 88 medium, 38 low, 23 unknown
+package findings across the images. Package metadata/SBOMs remain visible. The
+API/web minimal runtime and patched Alpine PostgreSQL have actual build/runtime
+and independent offline artifact evidence. See SECURITY_REVIEW.md.
 
-Product and safety/math checks have bounded local synthetic evidence. They do not
-establish aviation certification or real airline operation. In-app approval never
-books cargo or changes an external system. No PDF headline is copied as measured
-application output; all shown metrics retain their actual denominator and lineage.
+The original local PostgreSQL glibc-to-musl transition used a new volume and
+logical restore. Fifteen table digests and private objects matched; old-volume
+rollback was exercised before new writes. A separate fault probe proved accepted
+new session/audit writes survive a post-start failure. The original volume and
+private backups remain. Later ordinary 0004-to-0005 promotion preserved all other
+table digests, legacy session values and private object hashes before new traffic.
+Readiness requires schema0005; 12 tenant tables retain FORCE RLS and the app remains
+nonowner/non-BYPASSRLS without directory-update rights.
 
-Security and operations gates remain open. Actual scans retain HIGH findings in
-Debian API/web/PostgreSQL images and a CRITICAL libxml2 finding in PostgreSQL
-(CVE-2026-6653, no recorded vendor fixed version). Findings are **not waived** and
-CI deliberately fails on HIGH/CRITICAL image results. Redis was updated to 8.2.11;
-its recorded scan has no HIGH/CRITICAL findings. See SECURITY_REVIEW.md and the
-image-bound machine reports/SBOMs. A package-audit pass does not clear image findings.
+The final actual Redis-outage/API/worker restart drill passed in 26.563s. A new
+isolated schema0005 backup/restore matched all 15 tables and 11 private objects,
+then cleared sessions/transient work and made proposals stale without changing
+historical decisions/audit/snapshots/policies. An actual ASGI app using the restored
+DB and a separate restored-object volume read 11 scenarios and blocked 23 stale
+plans across both tenants. These local exercises are not managed PITR/cloud RPO/RTO.
+See RESTORE_DRILL.md and `docs/evidence/24-security-remediation.md`.
 
-The independent second-person installation/runbook check passed at exact source
-`e40c67671aff8889234c4af1dee490eb2da75999`, using new volumes and port 3112.
-It verified hardened PostgreSQL initialization, migration0004, the non-owner role,
-a complete 8-ULD flow, eight cross-tenant read denials plus decision denial, Redis
-outage, full stop/start persistence and all three exports. Its isolated stack was
-stopped afterward. See `docs/evidence/10-independent-install.md/json`.
-The earlier lead-run fallback at 9a92fc1 remains separately labelled.
+## Historical evidence retained with its original scope
 
-A third-layer independent numerical review at e40c676 found no new defect in the
-four emitted metric calculations, with nine additional deterministic tests. This
-bounded review is not certification. The broader operational metric catalog is
-not fully emitted by the current proposal-only slice; see ADR-006 and
-`docs/evidence/12-final-math-review.md`.
+The 585 complete native synthetic benchmark plans all passed independent physical
+and metric verification: 450 mixed plans and 135 negative controls. They were
+recorded on 2026-11-10 and were not rerun on the new images. Optimizer/verifier
+source is unchanged; the benchmark is not hosted/cold/concurrent performance or
+an SLA. The four current metrics retain ADR-006's proposal-only scope.
 
-## External conditions required before publication
+The earlier independent clean-volume installation at e40c676/schema0004 and final
+third-layer numerical review remain valid historical bounded evidence. They are
+not silently relabelled as reviews of the new authentication/frontend source.
+Final runtime artifact review is in evidence22. The exact-image second-person
+fresh-volume install in evidence23 passed schema0005/nonowner/RLS, a real8-ULD
+HTTP journey, known-ID tenant denials, byte-identical exports across restart and
+one Chrome supplement. That operator authored the frontend boundary; the latter
+is execution evidence, not independent review of their own frontend security.
+Earlier failures/incomplete attempts remain recorded and are not counted as passes.
 
-1. Resolve/independently assess image findings under the release policy and complete
-   the relevant ASVS/security review; the 345-control inventory is not compliance.
-2. User-approved hosting, region, cost, registry and domain; external availability,
-   TLS, WAF and egress-policy verification using intended infrastructure.
-3. Real enterprise OIDC/MFA acceptance and approved local identity grants; no default
-   development identities/sessions may be enabled or carried into production.
-4. Encrypted managed PostgreSQL/backups, private cloud storage, secrets manager/
-   workload identity, intended-environment load and cloud restore exercises.
-5. Delivered hosted monitoring/alerts, named on-call/release/rollback ownership,
-   appropriate privacy/terms/retention/licence/legal review and signed release decision.
-6. A real hosted CI run and intended-environment deployment acceptance. The local
-   second-person runbook check passed; it is not hosted acceptance or CI green.
+## Conditions required before publication
 
-`compose.production.yaml` and `docs/PRODUCTION_DEPLOYMENT.md` prepare a concrete
-production path with development auth/writes disabled and external credentials/
-approved image digests required. Only its configuration parser was exercised with
-reserved placeholders. No production services or paid accounts were created.
+1. Complete owner/security acceptance of the ASVS-based triage and proposed
+   remediation policy, including remaining local controls and all lower findings.
+   A passing image gate and 345-row inventory are not ASVS compliance.
+2. Approve intended hosting, region, registry, domain and costs; verify external
+   availability, TLS, firewall/WAF and egress on that infrastructure.
+3. Accept actual enterprise OIDC/MFA and approved grants. Production enables no
+   default development identities and must not carry local development sessions.
+4. Verify encrypted managed DB/backups, private object policies, secret/workload
+   identity, intended-environment load and isolated cloud recovery.
+5. Deliver monitoring/alerts to named on-call owners; accept retention/privacy/
+   terms/licensing/legal review, release ownership and signed release decision.
+6. Execute hosted CI and intended-environment deployment acceptance. Local
+   actionlint/Compose/build/tests do not establish hosted CI green.
 
-The authoritative red-line criteria in `ops/02_RELEASE_GATES.md` are unchanged.
-L2 additionally needs partner/data/rule permissions and domain sign-off; L3 needs
-separate explicit write-back authorization. Neither is approved or implemented.
+The concrete production Compose/runbook still requires approved immutable images
+and external settings, with all operational writes disabled. Only its reserved-
+placeholder configuration parsing is exercised locally. No paid service was
+created. Original red-line gates in `ops/02_RELEASE_GATES.md` are unchanged.
+L2/L3 require separate data/domain/operational authorization and are not approved.
 
-## Agent model honesty
+## Source and agent honesty
 
-Requested second/third-layer model settings were used for delegated engineering/
-review work where the tooling allowed it. The active lead model cannot be switched
-by a chat instruction/tool, and no claim is made that it was changed or verified
-as gpt-6.1-sol/max. Repository commits/worktrees and actual test outputs, rather
-than a model-name claim, bind the delivered work.
+Application authentication/storage/frontend source has changed since e40c676.
+`docs/evidence/runtime-source-hashes.json` binds all 31 running Python source files,
+45 web build inputs and packaging hashes to the final API/web image identities;
+contracts and optimizer/verifier algorithms remain unchanged. GitHub publication
+is deferred as requested; local runtime/private backups are ignored by Git.
 
-Final support/evidence follow-up after source e40c676 added nine independent math
-regressions, nine destructive-test-target guard cases, the workspace-local runtime
-restart helper and clarified installation isolation. The deployed application/
-contract/compute source bytes remain those reviewed at e40c676; later commits do
-not imply a public release. Current startup/storage details are in docs/RUNNING.md.
+Requested second-layer gpt-6.1-sol/high settings were used for delegated work.
+Earlier third-layer numerical work used the requested setting; a later Luna
+coverage attempt returned Bad Request and delivered no review. The lead model
+cannot be changed/verified by a chat instruction or tool, so no claim is made
+that it was switched to gpt-6.1-sol/max. Executed artifacts/tests bind the work.
