@@ -18,6 +18,15 @@ boundary. The final deployed local images passed **14 Chrome tests** at
 localhost:3000 (CLI: 1.0m), including the full 140-ULD Recover flow, decisions,
 PDF, keyboard/viewports/axe and new session-privacy/header coverage.
 
+After source commit `97cc22cfe7f3cd3b2e560b3c02555b0dbce3d2f2`, the lead
+repeated the full suite from a clean exact Git worktree on 2026-11-12:
+**263 passed, zero failures/errors/skips, 91.52s**, with the same upstream warning.
+Imports resolved to that worktree, which stayed clean before/after. All31 running
+Python files,45 web build inputs and packaging hashes matched that commit and the
+same deployed image identities. Evidence: `security-final/clean-checkout` under
+`docs/evidence`. Existing locked dependencies/isolated services were reused;
+this is not new-host provisioning or another Chrome run.
+
 Two independently reproduced session defects are fixed: weak authentication
 cannot acquire privileged authority after local promotion, and disable/re-enable
 cannot revive old sessions. Migration 0005 preserves legacy NULL assurance,
@@ -28,10 +37,16 @@ explicitly inject failure/TTL/events/provider navigation; they are not live IdP,
 native BFCache or actual full-session-lifetime acceptance.
 
 All four exact runtime images pass actual Trivy HIGH/CRITICAL gates without
-ignore/unfixed waivers. Lower findings remain: 88 medium, 38 low, 23 unknown
+ignore/unfixed waivers. Lower findings remain: 103 medium, 38 low, 8 unknown
 package findings across the images. Package metadata/SBOMs remain visible. The
 API/web minimal runtime and patched Alpine PostgreSQL have actual build/runtime
 and independent offline artifact evidence. See SECURITY_REVIEW.md.
+
+On 2026-11-13, the same immutable images were rescanned with refreshed advisory
+data and all four HIGH/CRITICAL gates still exited0. Refreshed pip/npm audits
+reported zero known advisories in their package scopes. The current lower counts
+above are103 medium/38 low/8 unknown package findings; no application source changed
+and the 2026-11-12 test executions are not relabelled as new runs.
 
 The original local PostgreSQL glibc-to-musl transition used a new volume and
 logical restore. Fifteen table digests and private objects matched; old-volume

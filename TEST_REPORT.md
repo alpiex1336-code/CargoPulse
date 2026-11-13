@@ -8,6 +8,16 @@ web boundary: **263 passed, zero failed/skipped/xfail, 87.16s**. One existing
 Starlette/httpx TestClient deprecation warning remains. Raw output and JUnit:
 `docs/evidence/security-final/pytest.txt` and `pytest.xml`.
 
+On the same date, the lead reran the full suite from clean commit
+`97cc22cfe7f3cd3b2e560b3c02555b0dbce3d2f2`: **263 passed, zero failures/errors/
+skips, 91.52s**, one upstream warning. Actual imports came from the clean
+worktree; it remained clean before/after. Its31 runtime Python sources,45 web
+inputs and packaging matched the deployed images. The existing locked Python
+environment and isolated PostgreSQL/Redis were reused, with the live main web
+boundary at localhost:3000. Raw output/JUnit/binding are in
+`docs/evidence/security-final/clean-checkout`; no new-host install or additional
+Chrome execution is inferred.
+
 The suite contains 135 backend, 11 contract, 17 observability, 34 optimizer,
 9 final numerical review, 16 numerical QA, 21 release QA and 20 validation tests.
 The 83 added backend cases comprise 25 OIDC-assurance, 13 cookie/CSRF, 5 actual
@@ -70,6 +80,11 @@ exit-code gates, retaining detected OS packages, with no ignore/unfixed waiver.
 Raw findings, scanner DB metadata and image SBOMs are retained. Remaining findings
 are documented in SECURITY_REVIEW.md; package audits do not clear OS findings.
 Fresh pip-audit/npm audit report no known advisories within their package scope.
+
+The image/package advisory checks were refreshed on2026-11-13 against the same
+images: all four HIGH/CRITICAL gates and pip/npm audits passed again. This
+evidence-only refresh did not modify application source or rerun/re-date the
+263-case or14-case executions; see `security-final/revalidation-20261113.json`.
 
 Actual minimal API/web builds, TypeScript, Ruff standard/selected security checks,
 contract generation and local actionlint pass. The bounded DTD-rejecting XMLParser

@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:5ac9d672-ca6a-4b86-adc4-e5caaa66fe30",
+  "serialNumber": "urn:uuid:0d7cea59-7a43-4496-b7cb-c4e9912991b7",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-12T05:30:58+00:00",
+    "timestamp": "2026-11-13T05:47:22+00:00",
     "tools": {
       "components": [
         {
@@ -110,7 +110,7 @@
   },
   "components": [
     {
-      "bom-ref": "b68616ff-ceee-4d79-8314-74447cc59de0",
+      "bom-ref": "cdcae268-d9c3-4bf1-9a8e-0ed79ff45dff",
       "type": "operating-system",
       "name": "alpine",
       "version": "3.24.4",
@@ -2802,7 +2802,7 @@
   ],
   "dependencies": [
     {
-      "ref": "b68616ff-ceee-4d79-8314-74447cc59de0",
+      "ref": "cdcae268-d9c3-4bf1-9a8e-0ed79ff45dff",
       "dependsOn": [
         "pkg:apk/alpine/.postgresql-rundeps@20261105.190351?arch=noarch&distro=3.24.4",
         "pkg:apk/alpine/alpine-baselayout@3.7.2-r1?arch=aarch64&distro=3.24.4",
@@ -3195,7 +3195,7 @@
     {
       "ref": "pkg:oci/cargopulse-local-postgres@sha256:07b174247e8b27ee2c6e66c8edd418b3f1d3de6907c27634f3e8ffb12bb1e1d3?arch=arm64&repository_url=index.docker.io%2Flibrary%2Fcargopulse-local-postgres",
       "dependsOn": [
-        "b68616ff-ceee-4d79-8314-74447cc59de0"
+        "cdcae268-d9c3-4bf1-9a8e-0ed79ff45dff"
       ]
     }
   ],

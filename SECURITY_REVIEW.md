@@ -54,6 +54,11 @@ HIGH/CRITICAL gates exited zero, with `--ignorefile /dev/null` and no unfixed fi
 Current raw reports, DB metadata, gate outputs and image SBOMs are under
 `docs/evidence/security-final`; `docs/evidence/security-summary.json` binds them.
 
+Latest advisory refresh:2026-11-13, same immutable images and no source change.
+Four HIGH/CRITICAL gates and both package audits exited0 again. Earlier snapshots
+are preserved under `security-final/scan-20261111` and `scan-20261112`; test
+execution dates remain as recorded. This is not an absence-of-all-vulnerabilities claim.
+
 API/web now use a minimal Debian runtime closure with original package/version,
 license, NSS, CA and timezone data retained; no shell/package manager is shipped.
 PostgreSQL uses patched official Alpine 18.6, nonroot from initialization. Redis
@@ -61,8 +66,8 @@ remains pinned 8.2.11. Independent final artifact review checked every manifest
 hash/link, static ELF dependency and copied OS ELF metadata without starting a
 container; it is separate from the actual runtime/browser/restore tests.
 
-Remaining scanner package findings: API 44 medium/19 low/14 unknown; web
-43 medium/19 low/9 unknown; PostgreSQL none; Redis one medium. These are package
+Remaining scanner package findings: API 54 medium/19 low/4 unknown; web
+48 medium/19 low/4 unknown; PostgreSQL none; Redis one medium. These are package
 findings, not unique exploit paths. The historical Debian HIGH/CRITICAL reports,
 including CVE-2026-6653, are retained separately. The current Alpine advisory result
 is not proof that every upstream libxml2 issue is fixed. No vulnerability-free or

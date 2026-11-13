@@ -2,7 +2,7 @@
   "scope": "all running API/worker Python service, migration, contracts, generator and bootstrap source bytes match working tree; web source build inputs separately recorded",
   "recorded_utc": "2026-11-11T17:29:53.997802+00:00",
   "source_baseline_commit": "1b003eb22427c784fe1b59fff6bfe650be120909",
-  "source_revision_binding": "content SHA-256 map plus local security milestone; application authentication/storage/frontend source has changed since e40c676",
+  "source_revision_binding": "all31runtimePython and45web build inputs verified against clean committed source; later report/evidence-only changes do not alter application bytes",
   "sha256": {
     "packages/contracts/python/cargopulse_contracts/__init__.py": "57ed73ea6bfab0bad5f34e726dc08d6595728e860a42fc1f3c5c2d2eb3217cfe",
     "packages/contracts/python/cargopulse_contracts/models.py": "e918bf710029d5d29fd1fcfaa752eaad6244be46d2678de47c22c9122719318d",
@@ -96,5 +96,6 @@
   "limits": [
     "TypeScript source is recorded as build input; it is compiled, not copied verbatim into the web runtime.",
     "The original 585-plan benchmark was not rerun on these new images; solver and independent metric source remain unchanged."
-  ]
+  ],
+  "runtime_source_revision": "97cc22cfe7f3cd3b2e560b3c02555b0dbce3d2f2"
 }
