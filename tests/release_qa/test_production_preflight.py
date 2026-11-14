@@ -326,16 +326,31 @@ def test_region_rules_accept_equal_or_derived_values():
 def s3_client_region(monkeypatch, tmp_path, workload_env):
     """Region chosen by the API's real PrivateObjects client under a workload environment.
 
-    Client construction is local: no request, credential lookup or network access occurs.
+    Fixed synthetic credentials avoid external providers; network access fails closed.
     """
+    import os
+    import socket
+
     from cargopulse_api.config import Settings
     from cargopulse_api.storage import PrivateObjects
 
-    for key in ("AWS_REGION", "AWS_DEFAULT_REGION", "AWS_PROFILE", "AWS_ENDPOINT_URL"):
-        monkeypatch.delenv(key, raising=False)
+    def forbid_network(*args, **kwargs):
+        raise AssertionError("Region resolution must not access the network")
+
+    monkeypatch.setattr(socket, "getaddrinfo", forbid_network)
+    monkeypatch.setattr(socket, "create_connection", forbid_network)
+    monkeypatch.setattr(socket.socket, "connect", forbid_network)
+    monkeypatch.setattr(socket.socket, "connect_ex", forbid_network)
+    # Host profiles, role/web-identity/container credentials, endpoints and SDK
+    # settings must not affect this workload-only region resolution experiment.
+    for key in tuple(os.environ):
+        if key.startswith("AWS_"):
+            monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "absent-config"))
     monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "absent-credentials"))
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "synthetic-region-test-key")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "synthetic-region-test-secret")
     for key in ("AWS_REGION", "AWS_DEFAULT_REGION"):
         if workload_env.get(key):
             monkeypatch.setenv(key, workload_env[key])

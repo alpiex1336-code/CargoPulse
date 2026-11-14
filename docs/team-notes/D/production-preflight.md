@@ -42,9 +42,10 @@ Environment (`P-*`):
 | P-DOMAIN / P-HOST-PUBLIC | Public names are FQDNs, not IPs, not RFC 2606/6761 special-use names (`example.*`, `.test`, `.invalid`, `.localhost`, `.local`, `localhost`) |
 | P-ORIGIN | `APP_BASE_URL` / `OIDC_REDIRECT_URI`, when supplied, equal `https://$CARGOPULSE_DOMAIN[/api/v1/auth/callback]` |
 | P-TLS-HTTPS / P-URL-SHAPE | Issuer, OTLP collector and object endpoint use HTTPS, with no credentials, query or fragment |
-| P-DB-SCHEME / P-DB-TLS / P-DB-HOST / P-DB-ROLE | `postgresql+psycopg`, `sslmode=verify-full`, non-loopback/non-reserved host, explicit role |
-| P-REDIS-TLS / P-REDIS-HOST | `rediss://`, no `ssl_cert_reqs` relaxation, non-loopback host |
-| P-ADMIN-SCOPE | Owner URL only with `--maintenance`; distinct role; same database |
+| P-DB-SCHEME / P-DB-TLS / P-DB-HOST / P-DB-ROLE | `postgresql+psycopg`, `sslmode=verify-full`, one canonical IP or DNS host, explicit role |
+| P-DB-OPTIONS / P-DB-TARGET | Reviewed singleton libpq options only; explicit database; no query-based authority/service override |
+| P-REDIS-TLS / P-REDIS-HOST | `rediss://`, certificate and hostname verification required; reviewed TLS options; decoded non-loopback host |
+| P-ADMIN-SCOPE | Owner URL only with `--maintenance`; distinct decoded role; same normalized host/port/database |
 | P-IMAGE-DIGEST / P-IMAGE-SOURCE | `name[:tag]@sha256:<64 hex>`; no `cargopulse-local-*` or localhost registry; API ≠ web |
 | P-TENANT / P-LIMIT | Tenant is a UUID; pending-job limit 1..128 |
 | P-REGION | `AWS_REGION` is a region code; a supplied `AWS_DEFAULT_REGION` must equal it (compose derives it) |
@@ -58,6 +59,16 @@ digests; development auth false; runtime flags false; `migrate` stays in the
 api/worker/migrate carry `AWS_REGION` **and** `AWS_DEFAULT_REGION` equal to the approved
 region (`C-REGION`). The pinned boto3/botocore 1.43.127 read only `AWS_DEFAULT_REGION`,
 so `AWS_REGION` alone makes the S3 client fall back to `us-east-1` without any error.
+
+The rendered runtime and migration database URLs must equal their validated inputs;
+local builds are forbidden even if an immutable image field is also present.
+DB options currently supported are `sslmode`, `sslrootcert`, `sslcert`, `sslkey`,
+`sslpassword`, `sslcrl`, `sslcrldir`, `connect_timeout`, `application_name`,
+`channel_binding` and `target_session_attrs`. Other driver options need review.
+Abbreviated/octal/hex IPv4, mapped local addresses, host lists, malformed URLs and
+invalid ports fail with fixed messages. A missing template reports `C-READ` and a
+null hash instead of emitting a traceback or private path. See the A review
+regressions in `tests/release_qa/test_preflight_regressions.py`.
 
 ## What PASS does not mean
 

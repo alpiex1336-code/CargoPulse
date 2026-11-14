@@ -92,10 +92,19 @@ backlog remain open; the two reproduced session defects are not still outstandin
 
 Public release still needs intended hosting/region/cost approval, real enterprise
 OIDC/MFA, TLS/WAF/egress, secret/workload identity, private cloud bucket policy,
-encrypted managed DB/backups, cloud restore/load acceptance, hosted CI, delivered
+encrypted managed DB/backups, cloud restore/load acceptance, enforced repository checks, delivered
 alerts, named on-call/release ownership, retention/legal review and release sign-off.
 Local HTTP development, plaintext private backup files and recorded provider tests
 do not satisfy those gates. Protect, live connectors and operational writes remain
 disabled. Source was pushed to the user-authorized GitHub repository on 2026-11-14;
 the application was not publicly deployed or connected to an airline. The source
-upload does not change the dated test/advisory evidence or release verdict.
+upload did not establish execution. Hosted PR #3 and corrected PR #4 now have
+actual all-step green runs (319/431 Python and 14 browser passes respectively).
+The static preflight authority, hostname verification, secret-diagnostic and
+ambiguous-endpoint defects were reproduced and corrected with 52 added review
+regressions. PR #5's local S3 tests are isolated from inherited credentials and
+network access; region resolution is not real S3/TLS/IAM acceptance. See the dated
+A integration evidence and TEST_REPORT.md. The HIGH/CRITICAL gates passed for the
+images built by the observed hosted runs; historical lower finding totals do not
+describe newly built images. Qualified security/customer acceptance and the release
+verdict remain open/blocked.
