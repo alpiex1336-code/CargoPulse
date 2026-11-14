@@ -1,74 +1,94 @@
-# Security review and release blockers
+# Security review and release conditions
 
-**Public L1: BLOCKED. This is a bounded engineering review, not external security
-certification or a complete ASVS assessment.**
+**Public L1: BLOCKED. The exact final runtime image HIGH/CRITICAL gate passes.
+This is bounded engineering evidence, not security certification or ASVS compliance.**
 
-## Implemented and exercised
+## Corrected defects and exercised controls
 
-OIDC code/PKCE/state/browser binding/nonce and real RSA verification are tested with
-recorded provider transport, including issuer/audience/expiry, key rotation,
-authorized-party and privileged MFA-context rejection. Server-side random sessions
-are hashed, expire/revoke, rotate on reauthentication and check the current enabled
-identity/local roles on every request. Production cookies, Origin/session-CSRF,
-nonce CSP and server console/proxy guards have executable regression coverage.
+The independent 345-control ASVS triage reproduced two real defects at the prior
+base. Both are corrected and regression-tested: a password-only OIDC session
+cannot gain privileged authority merely through a local role promotion, and an
+account's old sessions cannot revive after disable/re-enable. Verified issuer/ACR
+context is retained and checked against current privileged roles. Migration 0005
+adds nullable legacy assurance and transactional disable revocation, serialized
+with session creation through the tenant lock. Legacy MFA evidence is never
+invented. Five real PostgreSQL cases cover upgrade, rollback, invoker grants/RLS
+and both concurrent orderings. Missing operator DELETE rights roll back disable;
+the application still cannot modify directory grants. Downgrade is refused.
 
-API object checks and PostgreSQL FORCE RLS were tested with an actual non-owner,
-non-BYPASSRLS role. Known cross-tenant import/scenario/job/plan/policy/export IDs,
-forged headers, role denials, stale ETags, payload/hash changes, duplicate commands,
-lease reclamation/fencing and exhausted retries are covered. Private source
-existence/digests and independently reviewed policy provenance are checked before
-work/approval. Independent physical and metric corruption tests fail closed.
+Production cookies use secure host/secure prefixes with explicit path/domain
+rules; HTTP development is a deliberate exception. GET CSRF is a stable HMAC read,
+not a stored-hash rotation or session renewal. Authenticated browser POSTs read
+JSON CSRF independently of cookie names. Remaining-life metadata is forwarded by
+the Next proxy; the client conservatively removes private DOM on its timer and on
+logout attempt, 401, offline, cross-tab and persisted-page events. Failed logout
+never claims server revocation. Eight Chrome cases include explicitly labelled
+transport, TTL, event and provider-navigation injection. Native BFCache admission,
+forensic memory erasure and live enterprise SSO are not established.
 
-Uploads are bounded strict JSON or controlled CSV; formula-leading cells are
-neutralised. The web proxy rejects oversized chunked bodies and unfinished body
-deadlines. Source objects are private and content-addressed. Safe logging and real
-OTLP/HTTP protobuf tests verify trace continuation through a separate worker
-process without raw source descriptions, tokens, full AWBs or tenant identifiers
-in allowlisted telemetry attributes.
+The pinned S3 SDK's owned factory and earlier embedded-error detector reject DTD,
+entity declarations, malformed and oversized protocol XML. Raw successful object
+blobs are not parsed as XML. Twenty-four recorded-transport cases preserve normal
+SDK behavior and bounded retries. The private SDK integration must be reviewed
+on upgrades; its 1 MiB parsing budget starts after SDK buffering. Actual S3/IAM/TLS
+and all third-party debug output are not verified by those cases. Ruff's narrow
+S314 annotation explains the bounded DTD-rejecting parser target; it is not a
+runtime vulnerability waiver or a global XML-rule exclusion.
 
-The repository pattern scanner and Ruff's selected security rules were actually
-run. `pip-audit` and npm audit found no known dependency advisories in their checked
-package scope at the recorded time. Those results do not cover OS packages or all
-vendored native libraries; Trivy reported separate findings.
+Controlled CSV now checks filename/extension as well as MIME/content/schema.
+Backend and Next responses use no-referrer; callback canaries are absent from
+application logs/spans, and Chrome blocks a same-origin injected base under CSP
+base-uri none. External edge/provider log configuration remains unverified.
 
-## Image findings are unresolved release gates
+Existing tenant/RBAC/FORCE-RLS, immutable history, Origin/CSRF, OIDC RSA/PKCE/state/
+nonce/azp, queue fencing, source digests, reviewed policy provenance, physical and
+metric mutation, log and actual OTLP tests remain in the full **263-pass** suite.
+The final main-container Chrome suite has **14 passes**. See TEST_REPORT.md and
+`docs/evidence/17-session-assurance.md` through `24-security-remediation.md`.
 
-Trivy 0.76.2 scanned the actual local API, web, PostgreSQL and Redis images. Initial
-reports were preserved. Runtime fixes updated Python to 3.12.16, Node to 24.22.2,
-Debian to 13, applied available OS updates, removed unused package managers from
-the web runtime, ran PostgreSQL as its database user without unused gosu, and moved
-Redis to 8.2.11. Image-specific CycloneDX SBOMs and raw reports are included.
+## Exact runtime image findings
 
-The final machine-readable summary is `docs/evidence/security-summary.json`.
-The Debian-based API/web images retain HIGH OS findings. The PostgreSQL image
-also retains **CRITICAL CVE-2026-6653 in libxml2**, for which the recorded vendor
-report supplies no fixed version. These findings are **not waived**. Private
-network placement and absence of a public SQL endpoint do not clear this gate.
-Rebuild/rescan against upstream fixes or obtain a documented independent risk
-assessment and authorised release decision under the unchanged release policy.
-CI deliberately fails on any HIGH/CRITICAL image result.
+Trivy 0.76.2 checked the actual final API/web/PostgreSQL/Redis image identities.
+All four full reports retain OS package inventories; all four separate
+HIGH/CRITICAL gates exited zero, with `--ignorefile /dev/null` and no unfixed filter.
+Current raw reports, DB metadata, gate outputs and image SBOMs are under
+`docs/evidence/security-final`; `docs/evidence/security-summary.json` binds them.
 
-## Remaining verification and ownership
+API/web now use a minimal Debian runtime closure with original package/version,
+license, NSS, CA and timezone data retained; no shell/package manager is shipped.
+PostgreSQL uses patched official Alpine 18.6, nonroot from initialization. Redis
+remains pinned 8.2.11. Independent final artifact review checked every manifest
+hash/link, static ELF dependency and copied OS ELF metadata without starting a
+container; it is separate from the actual runtime/browser/restore tests.
 
-`docs/security/ASVS-5.0.0-assessment.csv` inventories all 345 OWASP ASVS 5.0.0
-controls. BOUNDED_LOCAL_EVIDENCE refers only to the linked checks; NOT_ASSESSED,
-DELEGATED_UNVERIFIED and EXTERNAL_NOT_VERIFIED are open work, not passing controls.
-The accompanying threat model documents trusted administrators and residual risks.
+Remaining scanner package findings: API 44 medium/19 low/14 unknown; web
+43 medium/19 low/9 unknown; PostgreSQL none; Redis one medium. These are package
+findings, not unique exploit paths. The historical Debian HIGH/CRITICAL reports,
+including CVE-2026-6653, are retained separately. The current Alpine advisory result
+is not proof that every upstream libxml2 issue is fixed. No vulnerability-free or
+complete vendored-binary coverage claim is made.
 
-No real IdP, production TLS/WAF/egress, secret manager/workload identity, private
-cloud bucket policy, encrypted managed backups, retention/deletion process,
-hosted incident delivery or legal review was supplied or accepted. The local
-backup is private plaintext, not evidence of encrypted cloud backup compliance.
-The TLS-edge production image is an explicit reviewed-digest prerequisite and was
-not deployed. No public release, external penetration test or L2 sign-off occurred.
+Fresh pip/npm audits report no known advisories in their package scope; they do
+not replace the OS/image scans. The proposed remediation policy and all 149
+lower-severity/unknown package findings are prepared in
+`docs/security/REMEDIATION_POLICY_DRAFT.md` and
+`docs/evidence/security-final/lower-severity-triage.json`. Accountable people,
+first-detection ledger, accepted deadlines and hosted cadence remain unassigned.
+No finding is silently accepted or given a fabricated due date.
 
-Independent QA delivered reproducible baseline findings and tests; the lead fixed
-and reran them. A later reviewer turn was blocked by platform moderation, and the
-clean-install agent initially hit an account limit. Neither failed attempt is
-counted as completed review work.
+## Open assessment and external conditions
 
-After the reported usage reset, the independent installation operator completed a
-fresh-volume review at e40c676 and stopped the isolated stack. Its actual commands
-and results are retained in `docs/evidence/10-independent-install.md/json`.
-Local second-person installation is verified within that scope; public deployment
-and the other security/operations gates remain blocked.
+The complete canonical ASVS source remains unchanged. The dated derived triage
+has 126 BOUNDED_LOCAL_EVIDENCE, 57 NOT_ASSESSED, 119 EXTERNAL_NOT_VERIFIED and
+43 NOT_APPLICABLE controls. Bounded evidence is partial, not a passed control.
+The original 117/68/117/43 base assessment and defect reproductions are preserved.
+Fresh action-time step-up, adaptive context controls and the broader L2/L3 local
+backlog remain open; the two reproduced session defects are not still outstanding.
+
+Public release still needs intended hosting/region/cost approval, real enterprise
+OIDC/MFA, TLS/WAF/egress, secret/workload identity, private cloud bucket policy,
+encrypted managed DB/backups, cloud restore/load acceptance, hosted CI, delivered
+alerts, named on-call/release ownership, retention/legal review and release sign-off.
+Local HTTP development, plaintext private backup files and recorded provider tests
+do not satisfy those gates. Protect, live connectors and operational writes remain
+disabled. Nothing was pushed, publicly deployed or connected to an airline.

@@ -8,6 +8,9 @@ Every decision stays inside CargoPulse. Protect and airline connectors are disab
 **Release status: Recover is implemented and running locally; public L1 release
 is BLOCKED.** See [release evidence](RELEASE_REPORT.md) and
 [security review](SECURITY_REVIEW.md). A running local app is not airline approval.
+The latest local security milestone passed 263 Python tests, 14 Chrome tests and
+all four exact-image HIGH/CRITICAL gates. Lower findings and external acceptance
+remain open; see [the milestone evidence](docs/evidence/24-security-remediation.md).
 
 ## Start the actual application
 
@@ -64,7 +67,7 @@ pinned in `uv.lock`, hash-checked `requirements.lock`, and `package-lock.json`.
 uv sync --frozen
 npm ci
 make contracts
-uv run ruff check services packages scripts tests
+uv run ruff check services packages scripts tests infra
 npm run typecheck
 uv run pytest
 npm run e2e
@@ -74,5 +77,8 @@ PostgreSQL/Redis integration tests require isolated test databases and a live we
 stack; see `docs/RUNNING.md`. A skipped integration test is not passing evidence.
 CI is defined in `.github/workflows/verify.yml`; no hosted CI run is claimed.
 Image scans deliberately fail the release gate on unresolved HIGH/CRITICAL findings.
+The current exact-image gate passes; this policy remains enabled. Existing Debian
+PostgreSQL data must be logically migrated to a new Alpine volume before using
+the new runtime; see [the migration notes](docs/RUNNING.md#runtime-upgrades).
 No deployment, remote Git push, airline access or operational write is authorised
 or performed by this local setup.

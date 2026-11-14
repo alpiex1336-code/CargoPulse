@@ -10,7 +10,12 @@ native test environment includes development tools; it is not the runtime image.
 
 - `uv.lock`: `6cf85ec6567e4df1e6653971afd646926e70c986308804fd5c9b6a7f232bf248`.
 - `requirements.lock`: `8af6fc3e1f738a7cf283ed74b5e3c7a1701f00ccb8cfbf4e610857be5f3e10e3`.
-- `package-lock.json`: `ec7c59e504b6f28fe521c05f3d870857e7f6f4b012e234ca8b353c986395ddf8`.
+- `package-lock.json`: `cd68d52cb0ff9d4f170105366a40f075cea0d03df3980c7659261dd1866b64e8`.
+
+The npm lock change restores missing libc metadata on 16 sharp optional-package
+entries against each exact official registry version/integrity. No package version
+or integrity changed. Linux builds explicitly select glibc; actual sharp PNG
+processing was tested in the minimal runtime. See the retained metadata report.
 
 `SBOM.json` inventories 176 Python-environment/npm-lock components, including
 explicit development dependencies. The four `SBOM.*.cdx.json` files inventory the
@@ -32,4 +37,8 @@ aviation standards or official airline rule corpus is embedded.
 
 Dependency sources, task-local tool hashes and runtime remediation are documented
 in `docs/DEPENDENCIES.md`. Package audits and built-image reports have separate
-scopes; image HIGH/CRITICAL findings remain blockers even when pip/npm audits pass.
+scopes. All four current exact-image HIGH/CRITICAL gates pass, with lower findings
+retained; the gate still blocks any future HIGH/CRITICAL result. Minimal-runtime
+package/ELF/license retention is independently checked in evidence22. The runtime
+contains PostgreSQL-only Python bindings, not general-purpose SQLite/Tk/curses/
+readline support. Private SDK XML hooks require review before boto3/botocore upgrades.

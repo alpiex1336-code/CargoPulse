@@ -83,10 +83,13 @@ operational write or airline connection is enabled by this procedure.
 ## Rollback and database image changes
 
 Keep the previous reviewed image digest and pre-change verified backups. Migration
-0004 is additive/nullable; a compatible prior app can ignore the trace-context
-column. Do not blindly downgrade schema or remove immutable history. Never roll
-back across the policy/artifact/metric QA fixes to a known vulnerable baseline;
-prefer a forward fix or a reviewed compatible fixed image.
+0005 retains nullable legacy assurance and adds account-disable revocation; it
+deliberately refuses downgrade. New readiness requires its column. Legacy NULL
+does not authorize privileged OIDC use: require fresh verified MFA sign-in.
+Directory operators require tenant-scoped session DELETE rights for the invoker
+revocation trigger; a missing grant fails and rolls back the disable operation.
+Do not restore an old image that bypasses the new assurance checks. Prefer a
+forward fix or a separately reviewed compatible fixed image.
 
 Changing a PostgreSQL image's OS may change libc/ICU collation behavior even within
 the same PostgreSQL major. Back up first, quiesce traffic, inspect recorded/actual
@@ -96,3 +99,12 @@ isolated local Debian 12-to-13 update (`docs/evidence/collation-maintenance.json
 Do not apply that local measurement or a physical volume copy as production
 migration/restore approval. Follow the intended managed provider's documented
 upgrade/rollback process and verify preserved data and source-object hashes.
+
+The local PostgreSQL runtime now uses patched Alpine/musl and a distinct
+`postgres_alpine` volume. Existing Debian/glibc clusters must use logical
+dump/restore into a new initialized cluster, not physical-volume reuse. The owned
+workspace migration helper exercises old-volume rollback before allowing new
+writes. After any new writer starts, it preserves the new volume on failure;
+automatic old-volume rollback could discard accepted writes and is forbidden.
+See `docs/evidence/runtime-migration-20261111.json` and the fault-injection report.
+Those local drills do not authorize migration of a managed production database.

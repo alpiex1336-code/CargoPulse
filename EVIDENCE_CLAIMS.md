@@ -34,7 +34,8 @@ Urgency is a deterministic operational cost-of-waiting replay, not statistical V
   cloud encryption/private-bucket policy, delivered on-call alert, production
   RPO/RTO or legal/privacy approval has been verified.
 - No ASVS compliance, complete penetration assessment, vulnerability-free image
-  or blanket security clearance is claimed. Unresolved image findings block release.
+  or blanket security clearance is claimed. Current exact-image HIGH/CRITICAL
+  gates pass; lower findings, assessment/owner work and external gates remain open.
 - Protect is unavailable. No operational external write, booking, dispatch,
   notification or load request is implemented or performed.
 
@@ -42,3 +43,11 @@ The supplied PDFs are retained as team-reported background references. Their raw
 simulator and original experiment logs were not supplied. Historical 90-run local
 archives remain separate from the newer 585-run cohort; original timing figures
 must retain their original version and sample-size limitations.
+
+The current security milestone's 263 Python tests, 14 Chrome tests and actual
+local image/restart/restore results have separate raw evidence. Explicit injected
+browser TTL, failed transport, page events and provider navigation are not native
+BFCache, full-duration expiry or enterprise IdP acceptance. The offline final
+artifact review does not execute containers. The 585-plan benchmark was not rerun
+on the new images, and an independent old-source review is not promoted to current
+source acceptance. See the dated test and release reports for these distinctions.

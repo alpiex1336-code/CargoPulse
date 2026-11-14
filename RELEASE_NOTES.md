@@ -17,8 +17,19 @@ lease state, token authorized-party validation, forged metric evidence and futur
 candidate evidence. Reproductions were retained and corrected. Browser sessions
 also rotate and revoke the presented cookie on successful reauthentication.
 
-**This candidate is not approved for public L1 release.** Residual image findings,
-real deployment/identity/storage/monitoring checks, independent installation review
-and owner/legal sign-offs remain open. Protect, airline connectors and operational
+The security follow-up now retains verified OIDC assurance across role changes,
+transactionally revokes sessions on account disable and prevents re-enable revival.
+Schema0005, prefixed production cookies, stable read-only CSRF, private-DOM lifecycle
+and expiry metadata, no-referrer/CSP, CSV filename checks and strict owned S3 XML
+protocol parsing have new executable coverage. Minimal API/web runtime closures
+and patched Alpine PostgreSQL pass the exact-image HIGH/CRITICAL gate, with lower
+findings retained. Existing data was logically migrated with history/object hash
+checks and write-preserving failure handling; the original volume remains intact.
+
+**This candidate is not approved for public L1 release.** Lower image findings,
+remaining security/owner acceptance, real deployment/identity/storage/monitoring
+checks and owner/legal sign-offs remain open. Local independent installation
+evidence is versioned separately; it is not hosted CI or public acceptance.
+Protect, airline connectors and operational
 writes are unavailable. No airline endorsement, physical clearance, live performance
 claim, external booking or production availability is implied.

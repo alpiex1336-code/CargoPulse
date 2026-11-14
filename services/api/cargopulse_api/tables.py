@@ -7,7 +7,18 @@ its passing results do not establish PostgreSQL concurrency or RLS behavior.
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    DDL,
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    event,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -46,6 +57,40 @@ class SessionRow(Scoped, Base):
     csrf_hash: Mapped[str] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     auth_mode: Mapped[str] = mapped_column(String(20))
+    authentication_context_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+# Metadata creation is a development/test adapter. Production installs the same
+# transactional revocation semantics through the immutable 0005 migration.
+event.listen(
+    Base.metadata,
+    "after_create",
+    DDL("""
+        CREATE TRIGGER IF NOT EXISTS identities_revoke_disabled_sessions
+        AFTER UPDATE OF enabled ON identities
+        FOR EACH ROW WHEN OLD.enabled = 1 AND NEW.enabled = 0
+        BEGIN
+          DELETE FROM sessions WHERE identity_id = OLD.id AND tenant_id = OLD.tenant_id;
+        END;
+    """).execute_if(dialect="sqlite"),
+)
+event.listen(
+    Base.metadata,
+    "after_create",
+    DDL("""
+        CREATE OR REPLACE FUNCTION public.cargopulse_revoke_disabled_identity_sessions()
+        RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog AS $$
+        BEGIN
+          PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(OLD.tenant_id, 0));
+          DELETE FROM public.sessions WHERE identity_id = OLD.id AND tenant_id = OLD.tenant_id;
+          RETURN NEW;
+        END $$;
+        CREATE OR REPLACE TRIGGER identities_revoke_disabled_sessions
+        AFTER UPDATE OF enabled ON public.identities
+        FOR EACH ROW WHEN (OLD.enabled IS TRUE AND NEW.enabled IS FALSE)
+        EXECUTE FUNCTION public.cargopulse_revoke_disabled_identity_sessions();
+    """).execute_if(dialect="postgresql"),
+)
 
 
 class ImportBatch(Scoped, Base):

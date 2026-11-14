@@ -77,13 +77,15 @@ def test_frozen_0001_and_upgrade_existing_0003(database_urls, monkeypatch, exist
     assert "trace_context" not in {c["name"] for c in initial.get_columns("solve_jobs")}
     assert "oidc_flows" not in initial.get_table_names()
     # Every historical column/index/unique key is explicit and remains aligned
-    # with the baseline contract while the current ORM includes the new column.
+    # with the baseline contract while the ORM includes later additive columns.
+    later_columns = {
+        "solve_jobs": {"trace_context"},
+        "sessions": {"authentication_context_hash"},
+    }
     for table in Base.metadata.sorted_tables:
         if table.name == "oidc_flows":
             continue
-        expected = set(table.columns.keys()) - (
-            {"trace_context"} if table.name == "solve_jobs" else set()
-        )
+        expected = set(table.columns.keys()) - later_columns.get(table.name, set())
         assert {c["name"] for c in initial.get_columns(table.name)} == expected
         assert {
             i["name"] for i in initial.get_indexes(table.name) if not i.get("duplicates_constraint")
@@ -153,8 +155,11 @@ def test_frozen_0001_and_upgrade_existing_0003(database_urls, monkeypatch, exist
     migrate(owner_url, "head", monkeypatch)
     columns = {c["name"]: c for c in inspect(owner).get_columns("solve_jobs")}
     assert columns["trace_context"]["nullable"] and str(columns["trace_context"]["type"]) == "JSONB"
+    session_columns = {c["name"]: c for c in inspect(owner).get_columns("sessions")}
+    assert session_columns["authentication_context_hash"]["nullable"]
+    assert session_columns["authentication_context_hash"]["type"].length == 64
     with owner.connect() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0004"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0005"
         if existing:
             assert db.execute(text("SELECT status, trace_context FROM solve_jobs")).one() == (
                 "QUEUED",

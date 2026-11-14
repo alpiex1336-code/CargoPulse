@@ -1,73 +1,73 @@
 {
   "scope": "quiesced local synthetic container restore; not managed PITR or S3 recovery",
   "status": "PASS",
-  "started_utc": "20261110_141224",
-  "isolated_restored_database": "cargopulse_restore_drill_20261110_141224",
-  "backup_sha256": "5bf1f7920eec4b6c3394c4acdbdfb7f5009010e9bc00b6a9af8e663c6099479c",
-  "object_archive_sha256": "36d0de6dd64ac5470283612d394d4fb500dcb1070e64af34ccb3d18f841f07e1",
-  "private_object_count": 8,
-  "pending_jobs_cancelled": 1,
-  "referenced_import_objects": 8,
-  "backup_seconds": 1.599,
-  "restore_and_verify_seconds": 1.194,
-  "total_seconds": 3.746,
+  "started_utc": "20261111_173403",
+  "isolated_restored_database": "cargopulse_restore_drill_20261111_173403",
+  "backup_sha256": "31b21dbeca85fd40a792870638f593d65ed90f3a2c9d3ac2bc9ea47e3a8d456a",
+  "object_archive_sha256": "cfbf59e14efead343cbbea587f46cdbb219a3c2faa5b3d65617632b0c85ece2e",
+  "private_object_count": 11,
+  "pending_jobs_cancelled": 0,
+  "referenced_import_objects": 11,
+  "backup_seconds": 11.256,
+  "restore_and_verify_seconds": 1.147,
+  "total_seconds": 13.23,
   "quiesced_data_loss_rows": 0,
   "before": {
     "alembic_version": {
       "rows": 1,
-      "digest": "6d3e7214d108655b1a1a65f86a7cb46e"
+      "digest": "dff5707f847badf329193d5c49c49816"
     },
     "audit_events": {
-      "rows": 72,
-      "digest": "59f746ae7997349b1b74a659be1d7d27"
+      "rows": 116,
+      "digest": "bf90c7029c87beebe74836406bf97132"
     },
     "idempotency_keys": {
-      "rows": 38,
-      "digest": "24255eff9b1c69752e04e4b1859dcf04"
+      "rows": 53,
+      "digest": "c714b4b4607b04d4c39b58b79ce3cd3b"
     },
     "identities": {
       "rows": 6,
       "digest": "992ba32fdedc31d38861edd4eed5e7ad"
     },
     "ingest_batches": {
-      "rows": 8,
-      "digest": "86ea8a44bc48c29c567d78cda18bd7a5"
+      "rows": 11,
+      "digest": "c5ca12f71ebbffc18f1bb390ca53a983"
     },
     "oidc_flows": {
       "rows": 0,
       "digest": "d41d8cd98f00b204e9800998ecf8427e"
     },
     "outbox_events": {
-      "rows": 8,
-      "digest": "55145456b83464e6d9ea46337d89f47c"
+      "rows": 11,
+      "digest": "3acffe5f403686ea4b6e368e4867ecbc"
     },
     "plan_decisions": {
-      "rows": 6,
-      "digest": "d86ab8446b427a98b669ff44f625a41f"
+      "rows": 9,
+      "digest": "9c7b68d88b8404a9d5f6f7faeb569022"
     },
     "policy_sets": {
       "rows": 2,
       "digest": "397e6ed8eac03d4a73c6dab6566aba60"
     },
     "scenarios": {
-      "rows": 8,
-      "digest": "20e1315c5dc53916332bded55d4b7f11"
+      "rows": 11,
+      "digest": "eb75634401ee0595bee64527d3d7c4a4"
     },
     "sessions": {
-      "rows": 23,
-      "digest": "3e7ff3225e754fe09aef03146cbf68c5"
+      "rows": 37,
+      "digest": "e9e5901333225775b39bd6bbca16f1c5"
     },
     "snapshots": {
-      "rows": 8,
-      "digest": "60b0ef3baa70380417a13549f3815846"
+      "rows": 11,
+      "digest": "c489494252f0b4398fd986709595bb0a"
     },
     "solution_plans": {
-      "rows": 15,
-      "digest": "4bf603a3a734238e01c43818739e8ad5"
+      "rows": 23,
+      "digest": "d59d0e7a898e5bb355b6ccd2145478e5"
     },
     "solve_jobs": {
-      "rows": 8,
-      "digest": "ac712a6fd6fb201e2568e5074db0ff37"
+      "rows": 11,
+      "digest": "4f073d9e90649a44fc445ec9b1a8431a"
     },
     "tenants": {
       "rows": 2,
@@ -77,59 +77,59 @@
   "after_reconciliation": {
     "alembic_version": {
       "rows": 1,
-      "digest": "6d3e7214d108655b1a1a65f86a7cb46e"
+      "digest": "dff5707f847badf329193d5c49c49816"
     },
     "audit_events": {
-      "rows": 72,
-      "digest": "59f746ae7997349b1b74a659be1d7d27"
+      "rows": 116,
+      "digest": "bf90c7029c87beebe74836406bf97132"
     },
     "idempotency_keys": {
-      "rows": 38,
-      "digest": "24255eff9b1c69752e04e4b1859dcf04"
+      "rows": 53,
+      "digest": "c714b4b4607b04d4c39b58b79ce3cd3b"
     },
     "identities": {
       "rows": 6,
       "digest": "992ba32fdedc31d38861edd4eed5e7ad"
     },
     "ingest_batches": {
-      "rows": 8,
-      "digest": "86ea8a44bc48c29c567d78cda18bd7a5"
+      "rows": 11,
+      "digest": "c5ca12f71ebbffc18f1bb390ca53a983"
     },
     "oidc_flows": {
       "rows": 0,
       "digest": "d41d8cd98f00b204e9800998ecf8427e"
     },
     "outbox_events": {
-      "rows": 7,
-      "digest": "e9e10a63a270543bb792b493622daa1a"
+      "rows": 11,
+      "digest": "3acffe5f403686ea4b6e368e4867ecbc"
     },
     "plan_decisions": {
-      "rows": 6,
-      "digest": "d86ab8446b427a98b669ff44f625a41f"
+      "rows": 9,
+      "digest": "9c7b68d88b8404a9d5f6f7faeb569022"
     },
     "policy_sets": {
       "rows": 2,
       "digest": "397e6ed8eac03d4a73c6dab6566aba60"
     },
     "scenarios": {
-      "rows": 8,
-      "digest": "09df4efe813e09622368b317c1b7e1bb"
+      "rows": 11,
+      "digest": "e9bb48ae6f14d9414f8814ede26e2d8d"
     },
     "sessions": {
       "rows": 0,
       "digest": "d41d8cd98f00b204e9800998ecf8427e"
     },
     "snapshots": {
-      "rows": 8,
-      "digest": "60b0ef3baa70380417a13549f3815846"
+      "rows": 11,
+      "digest": "c489494252f0b4398fd986709595bb0a"
     },
     "solution_plans": {
-      "rows": 15,
-      "digest": "34b117dcc7a3d57ecb09557334466299"
+      "rows": 23,
+      "digest": "b766afb07f1cd960e48ec677acb4d63a"
     },
     "solve_jobs": {
-      "rows": 8,
-      "digest": "78680cb36a9c9adf67b3c4021587e887"
+      "rows": 11,
+      "digest": "4f073d9e90649a44fc445ec9b1a8431a"
     },
     "tenants": {
       "rows": 2,

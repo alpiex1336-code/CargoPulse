@@ -1,4 +1,5 @@
 import type { Model } from "./types";
+import { sessionFetch } from "./session-boundary";
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -24,18 +25,18 @@ export async function api<T>(
     // Development login precedes a session and is protected by strict server
     // Origin checks. Every authenticated command still requires session-bound CSRF.
     if (path !== "/auth/development") {
-      const currentToken = () => document.cookie.split("; ").find((v) => v.startsWith("cp_csrf="))?.slice(8);
-      if (!currentToken()) {
-        const refresh = await fetch("/api/v1/auth/csrf", {
-          credentials: "same-origin", cache: "no-store", signal: options.signal,
-        });
-        if (!refresh.ok) throw new ApiError(refresh.status, { title: "Session expired", detail: "Sign in again before submitting a command." });
-      }
-      const csrf = currentToken();
-      if (!csrf) throw new ApiError(403, {
+      const refresh = await sessionFetch("/api/v1/auth/csrf", {
+        credentials: "same-origin", cache: "no-store",
+        signal: options.signal ?? AbortSignal.timeout(15000),
+      });
+      if (!refresh.ok) throw new ApiError(refresh.status, {
+        title: "Session verification unavailable", detail: "Sign in again before submitting a command.",
+      });
+      const { csrf } = await refresh.json();
+      if (typeof csrf !== "string" || !csrf || csrf.length > 256) throw new ApiError(403, {
         title: "Session verification unavailable", detail: "Refresh your session before submitting a command.",
       });
-      headers.set("X-CSRF-Token", decodeURIComponent(csrf));
+      headers.set("X-CSRF-Token", csrf);
     }
     headers.set("Idempotency-Key", crypto.randomUUID());
     if (options.body !== undefined && !(options.body instanceof FormData))
@@ -44,7 +45,7 @@ export async function api<T>(
   }
   let response: Response;
   try {
-    response = await fetch(`/api/v1${path}`, {
+    response = await sessionFetch(`/api/v1${path}`, {
       method: options.method || "GET",
       headers,
       body:

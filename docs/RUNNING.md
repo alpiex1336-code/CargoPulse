@@ -39,6 +39,36 @@ docker compose start
 
 Stopping preserves volumes. Do not run `down --volumes` on any data you need.
 
+## Runtime upgrades
+
+The current local database is PostgreSQL18.6 on patched Alpine. Fresh checkouts
+initialize the distinct `postgres_alpine` volume. An existing Debian/glibc cluster
+must be logically dumped/restored into a new initialized Alpine volume; never
+rename or physically mount the old cluster under the new image. This machine's
+owned synthetic transition was executed and verified; its old
+`cargopulse-local_postgres` volume and private backups remain preserved. The guarded
+one-time `scripts/migrate_workspace_postgres.py --execute` is only for the original
+documented owned workspace and refuses repeated migration or arbitrary projects.
+Read evidence13 and `runtime-migration-20261111.json` before any similar transition.
+
+Schema0005 adds nullable trusted session assurance and transactional disable
+revocation. New readiness requires that schema. Existing privileged OIDC sessions
+with NULL assurance must sign in again; past MFA evidence is not invented. Do not
+downgrade or restart a known vulnerable prior app to bypass assurance enforcement.
+Directory operators need scoped session DELETE rights for disable revocation;
+missing rights roll back the disable operation. App directory writes stay denied.
+
+The minimal API/web runtime has no shell/package managers. Use explicit
+`docker compose exec -T api python ...` or database tooling, not `sh`/`tar` inside
+the API container. The backup tool streams its archive through Python tarfile.
+After any writer starts on a new volume, failure handling must retain that volume;
+automatically falling back to an old database could discard accepted writes.
+
+Private DOM is removed on logout attempt, offline, session401/expiry and cross-tab
+boundaries. A failed/offline sign-out is explicitly unconfirmed. Reconnect/reload
+does not reopen the same locked session; use a fresh sign-in. This does not cancel
+backend work already accepted or erase downloaded files/browser memory.
+
 ## Isolate a second checkout
 
 The default Compose project name is `cargopulse-local`. A second checkout must
@@ -119,6 +149,11 @@ export CARGOPULSE_E2E_URL=http://localhost:3000
 npx playwright install chromium
 npm run e2e
 ```
+
+On this machine, `CARGOPULSE_BROWSER_CHANNEL=chrome` selects the installed Google
+Chrome used by the retained browser evidence. Without it, install the exact
+Playwright Chromium revision as shown. A missing executable is a launch failure,
+not a passing browser test.
 
 The release QA fixture also uses its own `cargopulse_releaseqa_test`; the provision
 script creates/migrates all three isolated databases. Observability tests explicitly

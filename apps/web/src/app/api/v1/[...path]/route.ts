@@ -107,6 +107,7 @@ async function forward(
       "retry-after",
       "x-correlation-id",
       "content-disposition",
+      "x-session-expires-in",
     ]) {
       const value = upstream.headers.get(key);
       if (value) outgoing.set(key, value);
