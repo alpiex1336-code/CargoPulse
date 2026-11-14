@@ -24,5 +24,7 @@
     "packages/contracts/python/cargopulse_contracts/models.py": "e918bf710029d5d29fd1fcfaa752eaad6244be46d2678de47c22c9122719318d",
     "packages/domain_fixtures/generator.py": "8c5073288564ef04bce1fcd725c99237991441e1705c5baf17c18118ed6a0cbd",
     "packages/domain_fixtures/__init__.py": "f9849c89347b1be9e34d554b68395c5283389d6d4328e9d16e126c8c94778050"
-  }
+  },
+  "runtime_source_revision": "e40c67671aff8889234c4af1dee490eb2da75999",
+  "later_changes": "documentation, extra tests, destructive-test guard and host-runtime helper; deployed app source unchanged"
 }

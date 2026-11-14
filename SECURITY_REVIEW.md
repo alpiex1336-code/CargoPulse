@@ -63,7 +63,12 @@ The TLS-edge production image is an explicit reviewed-digest prerequisite and wa
 not deployed. No public release, external penetration test or L2 sign-off occurred.
 
 Independent QA delivered reproducible baseline findings and tests; the lead fixed
-and reran them. A subsequent reviewer turn was blocked by platform moderation and
-the clean-install agent initially hit an account limit. These limitations are
-recorded rather than counted as completed independent acceptance. See the final
-installation evidence for the status of any later rerun.
+and reran them. A later reviewer turn was blocked by platform moderation, and the
+clean-install agent initially hit an account limit. Neither failed attempt is
+counted as completed review work.
+
+After the reported usage reset, the independent installation operator completed a
+fresh-volume review at e40c676 and stopped the isolated stack. Its actual commands
+and results are retained in `docs/evidence/10-independent-install.md/json`.
+Local second-person installation is verified within that scope; public deployment
+and the other security/operations gates remain blocked.

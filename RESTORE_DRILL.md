@@ -5,25 +5,27 @@
 On 2026-11-10 the lead stopped the isolated synthetic web/API/worker stack,
 captured a PostgreSQL custom-format backup and a private object-volume archive,
 then restored them into the NEW database
-`cargopulse_restore_drill_20261110_085623`. The application database was preserved.
+`cargopulse_restore_drill_20261110_141224`. The application database was preserved.
 
 All 15 restored table counts and canonical row digests matched before
-reconciliation. Three private source files matched their SHA-256 object keys and
-all three referenced imports had restored objects. One actually queued job was
+reconciliation. 8 private source files matched their SHA-256 object keys and
+all 8 referenced imports had restored objects. One actually queued job was
 cancelled; unpublished hints were reconciled, sessions/OIDC flows cleared, all
 scenarios made non-current and proposed plans stale. Historical decision, snapshot,
 policy, import and audit rows retained their digests.
 
-Measured local backup time: 1.883s. Restore plus initial row/object verification:
-1.376s. The timed backup/restore/reconciliation section totalled 4.524s, excluding
+Measured local backup time: 1.599s. Restore plus initial row/object verification:
+1.194s. The timed backup/restore/reconciliation section totalled 3.746s, excluding
 the subsequent application restart/readiness wait. These are local measurements,
 not production RTO or online/PITR RPO evidence.
 
-A subsequent real API process pointed at the isolated restored PostgreSQL using
-the app role. Anonymous access returned 401; fresh explicit development login read
-three historical scenarios, and both stored plans were non-approvable with
-`STALE_PLAN`. This probe added a new login/session/audit event only to the isolated
-restored database, after the original-history comparison.
+A subsequent actual ASGI TestClient application used the isolated restored
+PostgreSQL with the non-owner app role and extracted restored private objects,
+not the original object directory. Anonymous access returned 401; fresh explicit
+development login read 8 historical scenarios, and all 7 stored plans were
+non-approvable with `STALE_PLAN`, with no missing-artifact or hash blocker. This
+probe added a new login/session/audit event only to the isolated restored database,
+after the original-history comparison.
 
 Machine evidence: `docs/evidence/restore-drill.json` and
 `docs/evidence/restored-api-probe.json`. Reproducible local tool:
@@ -45,3 +47,9 @@ require refreshed sources before approvals. A named operator must record the
 restore event, readiness, actual data-loss window and measured recovery time, then
 obtain release approval before routing traffic. Targets remain RPO <=15 minutes
 and RTO <=4 hours until demonstrated in that environment.
+
+The final drill used the hardened PostgreSQL image after its collation update.
+The earlier drill/probe are preserved separately with `-initial` filenames. The
+ASGI probe verifies application/database/object behavior and is not an external
+network or hosted-HTTP availability test. Independent fresh-install HTTP/browser
+proof is recorded in the separate installation and browser reports.
