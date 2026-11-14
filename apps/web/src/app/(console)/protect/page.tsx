@@ -1,4 +1,4 @@
-import { Information } from "@/components/information";
+import { ProtectSandbox } from "@/components/protect";
 export default function Page() {
-  return <Information kind="protect" />;
+  return <ProtectSandbox />;
 }

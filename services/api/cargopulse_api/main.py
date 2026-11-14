@@ -23,6 +23,7 @@ from cargopulse_contracts import (
     PolicyPage,
     Principal,
     Problem,
+    ProtectPlan,
     RuleSet,
     ScenarioPage,
     ScenarioRecord,
@@ -560,8 +561,16 @@ def create_app(settings: Settings | None = None):
         snapshot = d.snapshot_for(db, d.get(db, ScenarioRow, id, tenant(p)))
         return d.solver().build_feasible_paths(snapshot, decision_time=utcnow())
 
+    urgency_cache: dict[tuple[str, str, str, str], list] = {}
+
     @route("GET", "/scenarios/{id}/urgency", list[UrgencyPoint])
-    def urgency(id: UUID, db=Depends(database, scope="function"), p=Depends(read_principal)):
+    def urgency(
+        id: UUID,
+        evidence: str = Query("current", pattern="^(current|hold)$"),
+        db=Depends(database, scope="function"),
+        p=Depends(read_principal),
+    ):
+        """`evidence=hold` is a visual what-if: evidence judged as of the snapshot."""
         from datetime import timedelta
 
         require(p, "controller", "load_analyst", "manager")
@@ -576,7 +585,92 @@ def create_app(settings: Settings | None = None):
                 ],
             }
         )
-        return d.solver().compute_urgency_delta(snapshot, decision_times=times)
+        # Snapshots are immutable, so a per-tenant/scenario/hash cache is exact and safe.
+        key = (str(tenant(p)), str(id), canonical_hash(snapshot), evidence)
+        if key not in urgency_cache:
+            if len(urgency_cache) >= 32:
+                urgency_cache.pop(next(iter(urgency_cache)))
+            urgency_cache[key] = d.solver().compute_urgency_delta(
+                snapshot, decision_times=times, hold_evidence=evidence == "hold"
+            )
+        return urgency_cache[key]
+
+    @route("GET", "/protect/sandbox", ProtectPlan)
+    def protect_sandbox(
+        seed: int = Query(109, ge=1, le=1_000_000),
+        shipments: int = Query(45, ge=10, le=150),
+        demand: float = Query(1.5, ge=1.0, le=2.5),
+        p=Depends(read_principal),
+    ):
+        """Stateless synthetic pre-cutoff load plan; no persistence, connector or write."""
+        require(p, "controller", "load_analyst", "manager")
+        try:
+            from cargopulse_protect import (
+                SCOPE,
+                VOLUMETRIC_KG_PER_M3,
+                make_flight,
+                plan_priority_fill,
+                plan_with_optimizer,
+            )
+            from cargopulse_validation.protect import check_protect_load
+        except ImportError:
+            raise AppError(503, "SOLVER_UNAVAILABLE", "The optimizer runtime is not installed")
+        flight = make_flight(seed, shipments, demand)
+        optimized, opt_info = plan_with_optimizer(flight)
+        filled, fill_info = plan_priority_fill(flight)
+        rows = [
+            {
+                "id": s.id,
+                "service_class": s.service_class,
+                "guaranteed": s.guaranteed,
+                "weight_kg": s.weight_kg,
+                "volume_m3": s.volume_m3,
+                "density_kg_m3": round(s.density, 1),
+                "chargeable_kg": s.chargeable_kg,
+                "loaded_optimized": s.id in optimized,
+                "loaded_priority_fill": s.id in filled,
+            }
+            for s in flight.shipments
+        ]
+
+        def summary(policy, loaded, info):
+            on = [r for r in rows if r["id"] in loaded]
+            off = [r for r in rows if r["id"] not in loaded]
+            weight = sum(r["weight_kg"] for r in on)
+            volume = round(sum(r["volume_m3"] for r in on), 2)
+            findings = check_protect_load(rows, loaded, flight.payload_kg, flight.volume_m3)
+            return {
+                "policy": policy,
+                "status": info["status"],
+                "solve_ms": round(info["solve_ms"], 3),
+                "loaded_count": len(on),
+                "offloaded_count": len(off),
+                "offloaded_priority_count": sum(r["service_class"] != "GENERAL" for r in off),
+                "weight_used_kg": weight,
+                "volume_used_m3": volume,
+                "weight_utilization": min(1.0, round(weight / flight.payload_kg, 4)),
+                "volume_utilization": min(1.0, round(volume / flight.volume_m3, 4)),
+                "chargeable_carried_kg": sum(r["chargeable_kg"] for r in on),
+                "offloaded_weight_kg": sum(r["weight_kg"] for r in off),
+                "independent_check": "FAIL" if findings else "PASS",
+                "check_findings": findings,
+            }
+
+        return ProtectPlan(
+            scope=SCOPE,
+            synthetic=True,
+            seed=seed,
+            flight_number=flight.flight_number,
+            payload_kg=flight.payload_kg,
+            volume_m3=flight.volume_m3,
+            volumetric_kg_per_m3=VOLUMETRIC_KG_PER_M3,
+            shipments=rows,
+            results=[
+                summary("CARGOPULSE_LOAD_OPTIMIZER", optimized, opt_info),
+                summary("PRIORITY_FILL", filled, fill_info),
+            ],
+            has_external_write_permission=False,
+        )
 
     @route("POST", "/scenarios/{id}/supersede", ScenarioRecord, 201)
     def supersede(

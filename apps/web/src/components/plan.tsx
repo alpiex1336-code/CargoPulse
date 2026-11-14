@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import type { Model, Plan, Principal, Scenario } from "@/lib/types";
 import { useLocale } from "./locale";
+import { FlightTimeline, PolicyComparison } from "./charts";
 import { Metrics } from "./metrics";
 import { ReportExport } from "./report-export";
 import {
@@ -103,7 +104,14 @@ export function PlanReview({ id }: { id: string }) {
           "Compare assignments and reference heuristics. Record a decision only after verifying the exact proposal.",
           "比較分配方案及參考啟發法。核對完整建議方案後才記錄決策。",
         )}
-        action={<Badge value={record.state} />}
+        action={
+          <div className="header-actions">
+            <Link className="button primary" href={`/plans/${id}/console`}>
+              {t("Open dispatcher console", "開啟調度控制台")}
+            </Link>
+            <Badge value={record.state} />
+          </div>
+        }
       />
       <div className={`notice ${pass ? "success" : "danger"}`}>
         <strong>
@@ -156,8 +164,8 @@ export function PlanReview({ id }: { id: string }) {
         <div>
           <span>{t("Measured solve time", "實測求解時間")}</span>
           <strong>
-            {plan.solver.wall_time_ms}
-            <small> ms</small>
+            {(Number(plan.solver.wall_time_ms) / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            <small> s</small>
           </strong>
           <small>
             {t("Budget", "上限")}: {plan.solver.time_limit_seconds} s
@@ -165,12 +173,28 @@ export function PlanReview({ id }: { id: string }) {
         </div>
         <div>
           <span>{t("Optimality gap", "最優性差距")}</span>
-          <strong>{plan.solver.optimality_gap ?? "—"}</strong>
+          <strong>
+            {plan.solver.optimality_gap === null
+              ? "—"
+              : `${(Number(plan.solver.optimality_gap) * 100).toLocaleString(undefined, { maximumFractionDigits: 3 })}%`}
+          </strong>
           <small>
             {t("Bound", "界限")}: {plan.solver.best_bound ?? "—"}
           </small>
         </div>
       </div>
+      <Section title={t("CargoPulse vs simple rules on the same snapshot", "相同快照下 CargoPulse 對比簡單規則")}>
+        {alternatives.loading ? (
+          <Loading />
+        ) : (
+          <PolicyComparison plan={record} alternatives={alternatives.data?.items || []} />
+        )}
+      </Section>
+      {scenario.data ? (
+        <Section title={t("Flight timeline", "航班時間軸")}>
+          <FlightTimeline snapshot={scenario.data.snapshot} assignments={plan.assignments} />
+        </Section>
+      ) : null}
       <div className="workspace-grid">
         <div className="workspace-body">
           <Section
@@ -340,7 +364,7 @@ export function PlanReview({ id }: { id: string }) {
             />
           </Section>
         </div>
-        <aside className="decision-rail">
+        <aside className="decision-rail" id="human-decision">
           <p className="eyebrow">{t("HUMAN DECISION", "人員決策")}</p>
           <h2>{t("Review & record", "檢視並記錄")}</h2>
           <p>

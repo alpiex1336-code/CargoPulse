@@ -604,6 +604,52 @@ class MetricsPage(Contract):
     items: list[MetricValue]
 
 
+class ProtectShipment(Contract):
+    """One synthetic booked AWB in the Protect sandbox (aggregate mass/volume only)."""
+
+    id: Identifier
+    service_class: Literal["GENERAL", "PRIORITY", "EXPRESS"]
+    guaranteed: bool
+    weight_kg: int = Field(ge=1, le=1_000_000)
+    volume_m3: float = Field(gt=0, le=10_000)
+    density_kg_m3: float = Field(gt=0, le=100_000)
+    chargeable_kg: int = Field(ge=1, le=10_000_000)
+    loaded_optimized: bool
+    loaded_priority_fill: bool
+
+
+class ProtectPolicyResult(Contract):
+    policy: Literal["CARGOPULSE_LOAD_OPTIMIZER", "PRIORITY_FILL"]
+    status: Literal["OPTIMAL", "FEASIBLE", "TIME_LIMIT", "INFEASIBLE", "GREEDY_REFERENCE"]
+    solve_ms: float = Field(ge=0)
+    loaded_count: int = Field(ge=0)
+    offloaded_count: int = Field(ge=0)
+    offloaded_priority_count: int = Field(ge=0)
+    weight_used_kg: int = Field(ge=0)
+    volume_used_m3: float = Field(ge=0)
+    weight_utilization: float = Field(ge=0, le=1)
+    volume_utilization: float = Field(ge=0, le=1)
+    chargeable_carried_kg: int = Field(ge=0)
+    offloaded_weight_kg: int = Field(ge=0)
+    independent_check: Literal["PASS", "FAIL"]
+    check_findings: list[Identifier]
+
+
+class ProtectPlan(Contract):
+    """Synthetic, stateless Protect sandbox result. Nothing is stored or sent."""
+
+    scope: str
+    synthetic: Literal[True]
+    seed: int
+    flight_number: Identifier
+    payload_kg: int
+    volume_m3: float
+    volumetric_kg_per_m3: int
+    shipments: list[ProtectShipment]
+    results: list[ProtectPolicyResult]
+    has_external_write_permission: Literal[False]
+
+
 class Health(Contract):
     status: Literal["ok", "unavailable"]
     dependencies: dict[str, str]

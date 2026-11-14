@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Model } from "@/lib/types";
+import { UrgencyHeatmap, type UnitInfo } from "./charts";
 import { useLocale } from "./locale";
 import {
   Badge,
@@ -12,10 +13,23 @@ import {
   Time,
   useResource,
 } from "./ui";
-export function Urgency({ scenarioId }: { scenarioId: string }) {
+export function Urgency({
+  scenarioId,
+  cargoUnits = [],
+  asOf,
+  validUntil,
+}: {
+  scenarioId: string;
+  cargoUnits?: UnitInfo[];
+  asOf?: string;
+  validUntil?: string;
+}) {
   const { t } = useLocale();
   const data = useResource<Model<"UrgencyPoint">[]>(
     `/scenarios/${scenarioId}/urgency`,
+  );
+  const hold = useResource<Model<"UrgencyPoint">[]>(
+    asOf && !data.loading ? `/scenarios/${scenarioId}/urgency?evidence=hold` : null,
   );
   const [selected, setSelected] = useState("");
   const units = [...new Set(data.data?.map((p) => p.cargo_unit_id) || [])];
@@ -58,6 +72,15 @@ export function Urgency({ scenarioId }: { scenarioId: string }) {
       </p>
       <ErrorNotice error={data.error} />
       {data.loading ? <Loading /> : null}
+      {hold.loading ? (
+        <p role="status" className="muted">
+          {t("Computing the route-cliff what-if for every ULD (about 20 s the first time)…", "正在為每個 ULD 計算路線斷崖假設情境（首次約 20 秒）……")}
+        </p>
+      ) : null}
+      <ErrorNotice error={hold.error} />
+      {hold.data && asOf ? (
+        <UrgencyHeatmap points={hold.data} units={cargoUnits} asOf={asOf} validUntil={validUntil} />
+      ) : null}
       {points.length && end > start && numbers.length ? (
         <div className="urgency-chart">
           <svg
