@@ -1,0 +1,51 @@
+{
+  "scope": "Local source/review evidence before hosted CI; not a deployment or commercial acceptance.",
+  "prepared_date": "2026-11-14",
+  "base_main": "8637875657bee1a287e239edddfa225e07c6037c",
+  "pr4_original_head": "91a75b249f38ddcc9a98685ed27d243a13dff638",
+  "pr1_original_head": "7825499bd36d1c5c1296f73c59b06078dd717881",
+  "pr3_reviewed_head": "7c246efb83a09883a2fb9b2ab3ac983f15ff5515",
+  "pr3_merged_tree": "ec5f5beb71b60adcd45182b6b640f538ad7fcfe4",
+  "pr3_hosted_run": 43566818086,
+  "pr3_hosted_job": 132362359173,
+  "pr3_verified_log_counts": {
+    "python_passed": 319,
+    "browser_passed": 14
+  },
+  "new_regression_baseline": {
+    "failed": 33,
+    "passed": 2,
+    "scope": "Initial 35 review cases on uncorrected PR1 implementation."
+  },
+  "local_corrected_candidate": {
+    "passed": 123,
+    "failed": 0,
+    "skipped": 0,
+    "warning": "Existing Starlette/httpx deprecation",
+    "command": "<locked-python> -m pytest tests/contracts tests/release_qa/test_production_preflight.py tests/release_qa/test_preflight_regressions.py -q --tb=short",
+    "compose_render": "Real installed Docker Compose 5.7.0, no daemon or network operations",
+    "interpreter": "Existing locked Python 3.12.16 environment",
+    "host_architecture": "arm64"
+  },
+  "separate_agent_review": {
+    "initial_result": "BLOCK",
+    "confirmed_findings": [
+      "DB query/encoded-role authority bypass",
+      "Redis disabled hostname verification",
+      "Malformed URL secret traceback",
+      "Noncanonical numeric loopback alias"
+    ],
+    "final_result": "PASS for the reviewed static corrections only",
+    "independent_regression_cases_passed": 52,
+    "qualification": "AI engineering review; not qualified external assessment"
+  },
+  "full_candidate_hosted_regression": "PENDING at this evidence commit; verify exact updated PR head before merge.",
+  "production_status": "BLOCKED: actual provider/IdP/cloud/ACME/qualified customer and security acceptance remain open.",
+  "source_sha256": {
+    "infra/production_preflight.py": "8ae653aa0e2fb3d33dd53786a680cced59864ae703ca4aa025ed5a30d6d8c6d8",
+    "compose.production.yaml": "ef1ddb811ee61e80736d5b5997a3c3c666c5083f529b31e5e9097ffece98b2aa",
+    "tests/release_qa/test_preflight_regressions.py": "0323e2739d9f7ae8a2a38ad4e243f436914e74dea6c5e50986b59b21fc5beebf",
+    "tests/release_qa/test_production_preflight.py": "a049ad51b0a4da50eb2c76c378bf5d51095098fe3f604182f218beb53404a766",
+    "docs/PRODUCTION_DEPLOYMENT.md": "cc285ec75ace9067793b994331762a42fe4df145fe9b99e1055a01c29e14c3c8"
+  }
+}

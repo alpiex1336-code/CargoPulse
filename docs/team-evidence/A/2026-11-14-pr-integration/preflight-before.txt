@@ -1,0 +1,402 @@
+FFFFFFFFFFFFFFF.F.FFFFFFFFFFFFFFFFF                                      [100%]
+=================================== FAILURES ===================================
+________ test_driver_query_cannot_make_runtime_and_owner_the_same_role _________
+tests/release_qa/test_preflight_regressions.py:27: in test_driver_query_cannot_make_runtime_and_owner_the_same_role
+    assert findings, "The gate must reject a driver-level authority override"
+E   AssertionError: The gate must reject a driver-level authority override
+E   assert []
+_____ test_database_query_options_cannot_override_reviewed_authority[host] _____
+tests/release_qa/test_preflight_regressions.py:33: in test_database_query_options_cannot_override_reviewed_authority
+    assert preflight.check_environment(valid_env(DATABASE_URL=url))
+E   AssertionError: assert []
+E    +  where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +    and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(DATABASE_URL='postgresql+psycopg://cargopulse_app:CANARY-db-7f3a@db.private.preflight-fixture.net:5432/cargopulse?sslmode=verify-full&sslrootcert=/run/ca/db.pem&host=other')
+___ test_database_query_options_cannot_override_reviewed_authority[hostaddr] ___
+tests/release_qa/test_preflight_regressions.py:33: in test_database_query_options_cannot_override_reviewed_authority
+    assert preflight.check_environment(valid_env(DATABASE_URL=url))
+E   AssertionError: assert []
+E    +  where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +    and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(DATABASE_URL='postgresql+psycopg://cargopulse_app:CANARY-db-7f3a@db.private.preflight-fixture.net:5432/cargopulse?sslmode=verify-full&sslrootcert=/run/ca/db.pem&hostaddr=other')
+_____ test_database_query_options_cannot_override_reviewed_authority[port] _____
+tests/release_qa/test_preflight_regressions.py:33: in test_database_query_options_cannot_override_reviewed_authority
+    assert preflight.check_environment(valid_env(DATABASE_URL=url))
+E   AssertionError: assert []
+E    +  where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +    and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(DATABASE_URL='postgresql+psycopg://cargopulse_app:CANARY-db-7f3a@db.private.preflight-fixture.net:5432/cargopulse?sslmode=verify-full&sslrootcert=/run/ca/db.pem&port=other')
+_____ test_database_query_options_cannot_override_reviewed_authority[user] _____
+tests/release_qa/test_preflight_regressions.py:33: in test_database_query_options_cannot_override_reviewed_authority
+    assert preflight.check_environment(valid_env(DATABASE_URL=url))
+E   AssertionError: assert []
+E    +  where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +    and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(DATABASE_URL='postgresql+psycopg://cargopulse_app:CANARY-db-7f3a@db.private.preflight-fixture.net:5432/cargopulse?sslmode=verify-full&sslrootcert=/run/ca/db.pem&user=other')
+___ test_database_query_options_cannot_override_reviewed_authority[password] ___
+tests/release_qa/test_preflight_regressions.py:33: in test_database_query_options_cannot_override_reviewed_authority
+    assert preflight.check_environment(valid_env(DATABASE_URL=url))
+E   AssertionError: assert []
+E    +  where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +    and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(DATABASE_URL='postgresql+psycopg://cargopulse_app:CANARY-db-7f3a@db.private.preflight-fixture.net:5432/cargopulse?sslmode=verify-full&sslrootcert=/run/ca/db.pem&password=other')
+____ test_database_query_options_cannot_override_reviewed_authority[dbname] ____
+tests/release_qa/test_preflight_regressions.py:33: in test_database_query_options_cannot_override_reviewed_authority
+    assert preflight.check_environment(valid_env(DATABASE_URL=url))
+E   AssertionError: assert []
+E    +  where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +    and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(DATABASE_URL='postgresql+psycopg://cargopulse_app:CANARY-db-7f3a@db.private.preflight-fixture.net:5432/cargopulse?sslmode=verify-full&sslrootcert=/run/ca/db.pem&dbname=other')
+___ test_database_query_options_cannot_override_reviewed_authority[service] ____
+tests/release_qa/test_preflight_regressions.py:33: in test_database_query_options_cannot_override_reviewed_authority
+    assert preflight.check_environment(valid_env(DATABASE_URL=url))
+E   AssertionError: assert []
+E    +  where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +    and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(DATABASE_URL='postgresql+psycopg://cargopulse_app:CANARY-db-7f3a@db.private.preflight-fixture.net:5432/cargopulse?sslmode=verify-full&sslrootcert=/run/ca/db.pem&service=other')
+___ test_database_query_options_cannot_override_reviewed_authority[options] ____
+tests/release_qa/test_preflight_regressions.py:33: in test_database_query_options_cannot_override_reviewed_authority
+    assert preflight.check_environment(valid_env(DATABASE_URL=url))
+E   AssertionError: assert []
+E    +  where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +    and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(DATABASE_URL='postgresql+psycopg://cargopulse_app:CANARY-db-7f3a@db.private.preflight-fixture.net:5432/cargopulse?sslmode=verify-full&sslrootcert=/run/ca/db.pem&options=other')
+_______________ test_owner_query_cannot_select_another_database ________________
+tests/release_qa/test_preflight_regressions.py:40: in test_owner_query_cannot_select_another_database
+    assert preflight.check_environment(valid_env(DATABASE_ADMIN_URL=admin), maintenance=True)
+E   AssertionError: assert []
+E    +  where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...}, maintenance=True)
+E    +    where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +    and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(DATABASE_ADMIN_URL='postgresql+psycopg://cargopulse_owner:CANARY-admin-91c2@db.private.preflight-fixture.net:5432/cargopulse?sslmode=verify-full&dbname=other_database')
+_________ test_encoded_identical_role_does_not_become_a_distinct_owner _________
+tests/release_qa/test_preflight_regressions.py:48: in test_encoded_identical_role_does_not_become_a_distinct_owner
+    assert ("P-ADMIN-SCOPE", "DATABASE_ADMIN_URL") in rules(findings)
+E   AssertionError: assert ('P-ADMIN-SCOPE', 'DATABASE_ADMIN_URL') in set()
+E    +  where set() = rules([])
+___ test_database_identity_normalizes_default_port_and_percent_encoded_name ____
+tests/release_qa/test_preflight_regressions.py:53: in test_database_identity_normalizes_default_port_and_percent_encoded_name
+    assert preflight.check_environment(valid_env(DATABASE_ADMIN_URL=admin), maintenance=True) == []
+E   AssertionError: assert [Finding(rule...me database')] == []
+E
+E     Left contains one more item: Finding(rule='P-ADMIN-SCOPE', subject='DATABASE_ADMIN_URL', message='must target the same database')
+E     Use -v to get more diff
+_ test_redis_hostname_verification_cannot_be_disabled[ssl_check_hostname=false] _
+tests/release_qa/test_preflight_regressions.py:61: in test_redis_hostname_verification_cannot_be_disabled
+    assert ("P-REDIS-TLS", "REDIS_URL") in rules(findings)
+E   AssertionError: assert ('P-REDIS-TLS', 'REDIS_URL') in set()
+E    +  where set() = rules([])
+__ test_redis_hostname_verification_cannot_be_disabled[ssl_check_hostname=0] ___
+tests/release_qa/test_preflight_regressions.py:61: in test_redis_hostname_verification_cannot_be_disabled
+    assert ("P-REDIS-TLS", "REDIS_URL") in rules(findings)
+E   AssertionError: assert ('P-REDIS-TLS', 'REDIS_URL') in set()
+E    +  where set() = rules([])
+__ test_redis_hostname_verification_cannot_be_disabled[ssl_check_hostname=no] __
+tests/release_qa/test_preflight_regressions.py:61: in test_redis_hostname_verification_cannot_be_disabled
+    assert ("P-REDIS-TLS", "REDIS_URL") in rules(findings)
+E   AssertionError: assert ('P-REDIS-TLS', 'REDIS_URL') in set()
+E    +  where set() = rules([])
+________ test_percent_encoded_redis_loopback_is_not_a_managed_endpoint _________
+tests/release_qa/test_preflight_regressions.py:75: in test_percent_encoded_redis_loopback_is_not_a_managed_endpoint
+    assert ("P-REDIS-HOST", "REDIS_URL") in rules(
+E   AssertionError: assert ('P-REDIS-HOST', 'REDIS_URL') in set()
+E    +  where set() = rules([])
+E    +    where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +      where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +      and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(REDIS_URL='rediss://:CANARY-redis-55e0@%6c%6f%63%61%6c%68%6f%73%74:6380/0')
+_ test_repeated_database_options_are_rejected[&application_name=one&application_name=two] _
+tests/release_qa/test_preflight_regressions.py:82: in test_repeated_database_options_are_rejected
+    assert preflight.check_environment(
+E   AssertionError: assert []
+E    +  where [] = <function check_environment at 0x10aaf8540>({'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_environment at 0x10aaf8540> = preflight.check_environment
+E    +    and   {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...} = valid_env(DATABASE_URL=('postgresql+psycopg://cargopulse_app:CANARY-db-7f3a@db.private.preflight-fixture.net:5432/cargopulse?sslmode=verify-full&sslrootcert=/run/ca/db.pem' + '&application_name=one&application_name=two'))
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-DATABASE_URL] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+           ^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:371: in main
+    report = run({k: v for k, v in values.items() if k in KNOWN}, args.compose_file,
+infra/production_preflight.py:324: in run
+    findings = check_environment(values, maintenance)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:166: in check_environment
+    if get[key] and key != "OIDC_CLIENT_SECRET" and PLACEHOLDER.search(_without_password(get[key])):
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:105: in _without_password
+    parts = urlsplit(value)
+            ^^^^^^^^^^^^^^^
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:521: in urlsplit
+    _checknetloc(netloc)
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:436: in _checknetloc
+    raise ValueError("netloc '" + netloc + "' contains invalid " +
+E   ValueError: netloc 'user:CANARY-db-7f3a／suffix@service.preflight-fixture.net' contains invalid characters under NFKC normalization
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-DATABASE_ADMIN_URL] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+           ^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:371: in main
+    report = run({k: v for k, v in values.items() if k in KNOWN}, args.compose_file,
+infra/production_preflight.py:324: in run
+    findings = check_environment(values, maintenance)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:166: in check_environment
+    if get[key] and key != "OIDC_CLIENT_SECRET" and PLACEHOLDER.search(_without_password(get[key])):
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:105: in _without_password
+    parts = urlsplit(value)
+            ^^^^^^^^^^^^^^^
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:521: in urlsplit
+    _checknetloc(netloc)
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:436: in _checknetloc
+    raise ValueError("netloc '" + netloc + "' contains invalid " +
+E   ValueError: netloc 'user:CANARY-db-7f3a／suffix@service.preflight-fixture.net' contains invalid characters under NFKC normalization
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-REDIS_URL] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+           ^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:371: in main
+    report = run({k: v for k, v in values.items() if k in KNOWN}, args.compose_file,
+infra/production_preflight.py:324: in run
+    findings = check_environment(values, maintenance)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:166: in check_environment
+    if get[key] and key != "OIDC_CLIENT_SECRET" and PLACEHOLDER.search(_without_password(get[key])):
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:105: in _without_password
+    parts = urlsplit(value)
+            ^^^^^^^^^^^^^^^
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:521: in urlsplit
+    _checknetloc(netloc)
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:436: in _checknetloc
+    raise ValueError("netloc '" + netloc + "' contains invalid " +
+E   ValueError: netloc 'user:CANARY-db-7f3a／suffix@service.preflight-fixture.net' contains invalid characters under NFKC normalization
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-OIDC_ISSUER] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+           ^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:371: in main
+    report = run({k: v for k, v in values.items() if k in KNOWN}, args.compose_file,
+infra/production_preflight.py:324: in run
+    findings = check_environment(values, maintenance)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:166: in check_environment
+    if get[key] and key != "OIDC_CLIENT_SECRET" and PLACEHOLDER.search(_without_password(get[key])):
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:105: in _without_password
+    parts = urlsplit(value)
+            ^^^^^^^^^^^^^^^
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:521: in urlsplit
+    _checknetloc(netloc)
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:436: in _checknetloc
+    raise ValueError("netloc '" + netloc + "' contains invalid " +
+E   ValueError: netloc 'user:CANARY-db-7f3a／suffix@service.preflight-fixture.net' contains invalid characters under NFKC normalization
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-OTEL_EXPORTER_OTLP_ENDPOINT] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+           ^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:371: in main
+    report = run({k: v for k, v in values.items() if k in KNOWN}, args.compose_file,
+infra/production_preflight.py:324: in run
+    findings = check_environment(values, maintenance)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:166: in check_environment
+    if get[key] and key != "OIDC_CLIENT_SECRET" and PLACEHOLDER.search(_without_password(get[key])):
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:105: in _without_password
+    parts = urlsplit(value)
+            ^^^^^^^^^^^^^^^
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:521: in urlsplit
+    _checknetloc(netloc)
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:436: in _checknetloc
+    raise ValueError("netloc '" + netloc + "' contains invalid " +
+E   ValueError: netloc 'user:CANARY-db-7f3a／suffix@service.preflight-fixture.net' contains invalid characters under NFKC normalization
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-OBJECT_STORE_ENDPOINT] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+           ^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:371: in main
+    report = run({k: v for k, v in values.items() if k in KNOWN}, args.compose_file,
+infra/production_preflight.py:324: in run
+    findings = check_environment(values, maintenance)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:166: in check_environment
+    if get[key] and key != "OIDC_CLIENT_SECRET" and PLACEHOLDER.search(_without_password(get[key])):
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:105: in _without_password
+    parts = urlsplit(value)
+            ^^^^^^^^^^^^^^^
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:521: in urlsplit
+    _checknetloc(netloc)
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:436: in _checknetloc
+    raise ValueError("netloc '" + netloc + "' contains invalid " +
+E   ValueError: netloc 'user:CANARY-db-7f3a／suffix@service.preflight-fixture.net' contains invalid characters under NFKC normalization
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-DATABASE_URL] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+           ^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:371: in main
+    report = run({k: v for k, v in values.items() if k in KNOWN}, args.compose_file,
+infra/production_preflight.py:324: in run
+    findings = check_environment(values, maintenance)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:209: in check_environment
+    runtime = _database_url("DATABASE_URL", get["DATABASE_URL"], out) if get["DATABASE_URL"] else None
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:155: in _database_url
+    return (parts.username or "", f"{parts.hostname}:{parts.port}/{parts.path}")
+                                                      ^^^^^^^^^^
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:182: in port
+    raise ValueError(f"Port could not be cast to integer value as {port!r}")
+E   ValueError: Port could not be cast to integer value as 'CANARY-db-7f3a-port'
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-DATABASE_ADMIN_URL] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+           ^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:371: in main
+    report = run({k: v for k, v in values.items() if k in KNOWN}, args.compose_file,
+infra/production_preflight.py:324: in run
+    findings = check_environment(values, maintenance)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:217: in check_environment
+    admin = _database_url("DATABASE_ADMIN_URL", admin_value, out)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:155: in _database_url
+    return (parts.username or "", f"{parts.hostname}:{parts.port}/{parts.path}")
+                                                      ^^^^^^^^^^
+../../.local/python-3.12.16/python/lib/python3.12/urllib/parse.py:182: in port
+    raise ValueError(f"Port could not be cast to integer value as {port!r}")
+E   ValueError: Port could not be cast to integer value as 'CANARY-db-7f3a-port'
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-REDIS_URL] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+E   AssertionError: assert 0 == 1
+E    +  where 0 = <function main at 0x10aaf8860>(['--from-environment', '--no-compose-render'])
+E    +    where <function main at 0x10aaf8860> = preflight.main
+----------------------------- Captured stdout call -----------------------------
+{
+  "status": "PASS_ENV_ONLY",
+  "scope": "static deployment-input and compose-structure preflight; no network checks",
+  "maintenance": false,
+  "compose_structure_checked": false,
+  "compose_sha256": "ef1ddb811ee61e80736d5b5997a3c3c666c5083f529b31e5e9097ffece98b2aa",
+  "findings": []
+}
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-OIDC_ISSUER] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+E   AssertionError: assert 0 == 1
+E    +  where 0 = <function main at 0x10aaf8860>(['--from-environment', '--no-compose-render'])
+E    +    where <function main at 0x10aaf8860> = preflight.main
+----------------------------- Captured stdout call -----------------------------
+{
+  "status": "PASS_ENV_ONLY",
+  "scope": "static deployment-input and compose-structure preflight; no network checks",
+  "maintenance": false,
+  "compose_structure_checked": false,
+  "compose_sha256": "ef1ddb811ee61e80736d5b5997a3c3c666c5083f529b31e5e9097ffece98b2aa",
+  "findings": []
+}
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-OTEL_EXPORTER_OTLP_ENDPOINT] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+E   AssertionError: assert 0 == 1
+E    +  where 0 = <function main at 0x10aaf8860>(['--from-environment', '--no-compose-render'])
+E    +    where <function main at 0x10aaf8860> = preflight.main
+----------------------------- Captured stdout call -----------------------------
+{
+  "status": "PASS_ENV_ONLY",
+  "scope": "static deployment-input and compose-structure preflight; no network checks",
+  "maintenance": false,
+  "compose_structure_checked": false,
+  "compose_sha256": "ef1ddb811ee61e80736d5b5997a3c3c666c5083f529b31e5e9097ffece98b2aa",
+  "findings": []
+}
+_ test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-OBJECT_STORE_ENDPOINT] _
+tests/release_qa/test_preflight_regressions.py:109: in test_malformed_url_returns_fixed_json_without_stderr_secret
+    assert preflight.main(args) == 1
+E   AssertionError: assert 0 == 1
+E    +  where 0 = <function main at 0x10aaf8860>(['--from-environment', '--no-compose-render'])
+E    +    where <function main at 0x10aaf8860> = preflight.main
+----------------------------- Captured stdout call -----------------------------
+{
+  "status": "PASS_ENV_ONLY",
+  "scope": "static deployment-input and compose-structure preflight; no network checks",
+  "maintenance": false,
+  "compose_structure_checked": false,
+  "compose_sha256": "ef1ddb811ee61e80736d5b5997a3c3c666c5083f529b31e5e9097ffece98b2aa",
+  "findings": []
+}
+_______ test_compose_runtime_url_cannot_differ_from_validated_connection _______
+tests/release_qa/test_preflight_regressions.py:121: in test_compose_runtime_url_cannot_differ_from_validated_connection
+    assert preflight.check_compose(rendered, env)
+E   AssertionError: assert []
+E    +  where [] = <function check_compose at 0x10aaf8680>({'services': {'api': {'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true'], 'read_only': True, 'image': 're...flight-fixture.net/cargopulse/web@sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210', ...}, ...}}, {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_compose at 0x10aaf8680> = preflight.check_compose
+___________ test_compose_migration_must_use_the_validated_owner_url ____________
+tests/release_qa/test_preflight_regressions.py:128: in test_compose_migration_must_use_the_validated_owner_url
+    assert preflight.check_compose(rendered, env)
+E   AssertionError: assert []
+E    +  where [] = <function check_compose at 0x10aaf8680>({'services': {'api': {'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true'], 'read_only': True, 'image': 're...flight-fixture.net/cargopulse/web@sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210', ...}, ...}}, {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_compose at 0x10aaf8680> = preflight.check_compose
+________ test_pinned_compose_image_cannot_be_rebuilt_from_local_source _________
+tests/release_qa/test_preflight_regressions.py:135: in test_pinned_compose_image_cannot_be_rebuilt_from_local_source
+    assert preflight.check_compose(altered, env)
+E   AssertionError: assert []
+E    +  where [] = <function check_compose at 0x10aaf8680>({'services': {'api': {'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true'], 'read_only': True, 'image': 're...flight-fixture.net/cargopulse/web@sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210', ...}, ...}}, {'API_IMAGE': 'registry.preflight-fixture.net/cargopulse/api:0.1.0@sha256:0123456789abcdef0123456789abcdef0123456789ab...cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'CARGOPULSE_DOMAIN': 'recover.preflight-fixture.net', ...})
+E    +    where <function check_compose at 0x10aaf8680> = preflight.check_compose
+_____ test_missing_compose_is_a_controlled_failure_without_a_private_path ______
+tests/release_qa/test_preflight_regressions.py:140: in test_missing_compose_is_a_controlled_failure_without_a_private_path
+    report = preflight.run(valid_env(), missing, maintenance=False, render=False)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+infra/production_preflight.py:337: in run
+    "compose_sha256": hashlib.sha256(compose_file.read_bytes()).hexdigest(),
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+../../.local/python-3.12.16/python/lib/python3.12/pathlib.py:1019: in read_bytes
+    with self.open(mode='rb') as f:
+         ^^^^^^^^^^^^^^^^^^^^
+../../.local/python-3.12.16/python/lib/python3.12/pathlib.py:1013: in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '<temporary-path>'
+=============================== warnings summary ===============================
+../../.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  <checkout>/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/release_qa/test_preflight_regressions.py::test_driver_query_cannot_make_runtime_and_owner_the_same_role
+FAILED tests/release_qa/test_preflight_regressions.py::test_database_query_options_cannot_override_reviewed_authority[host]
+FAILED tests/release_qa/test_preflight_regressions.py::test_database_query_options_cannot_override_reviewed_authority[hostaddr]
+FAILED tests/release_qa/test_preflight_regressions.py::test_database_query_options_cannot_override_reviewed_authority[port]
+FAILED tests/release_qa/test_preflight_regressions.py::test_database_query_options_cannot_override_reviewed_authority[user]
+FAILED tests/release_qa/test_preflight_regressions.py::test_database_query_options_cannot_override_reviewed_authority[password]
+FAILED tests/release_qa/test_preflight_regressions.py::test_database_query_options_cannot_override_reviewed_authority[dbname]
+FAILED tests/release_qa/test_preflight_regressions.py::test_database_query_options_cannot_override_reviewed_authority[service]
+FAILED tests/release_qa/test_preflight_regressions.py::test_database_query_options_cannot_override_reviewed_authority[options]
+FAILED tests/release_qa/test_preflight_regressions.py::test_owner_query_cannot_select_another_database
+FAILED tests/release_qa/test_preflight_regressions.py::test_encoded_identical_role_does_not_become_a_distinct_owner
+FAILED tests/release_qa/test_preflight_regressions.py::test_database_identity_normalizes_default_port_and_percent_encoded_name
+FAILED tests/release_qa/test_preflight_regressions.py::test_redis_hostname_verification_cannot_be_disabled[ssl_check_hostname=false]
+FAILED tests/release_qa/test_preflight_regressions.py::test_redis_hostname_verification_cannot_be_disabled[ssl_check_hostname=0]
+FAILED tests/release_qa/test_preflight_regressions.py::test_redis_hostname_verification_cannot_be_disabled[ssl_check_hostname=no]
+FAILED tests/release_qa/test_preflight_regressions.py::test_percent_encoded_redis_loopback_is_not_a_managed_endpoint
+FAILED tests/release_qa/test_preflight_regressions.py::test_repeated_database_options_are_rejected[&application_name=one&application_name=two]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-DATABASE_URL]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-DATABASE_ADMIN_URL]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-REDIS_URL]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-OIDC_ISSUER]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-OTEL_EXPORTER_OTLP_ENDPOINT]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[nfkc-password-OBJECT_STORE_ENDPOINT]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-DATABASE_URL]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-DATABASE_ADMIN_URL]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-REDIS_URL]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-OIDC_ISSUER]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-OTEL_EXPORTER_OTLP_ENDPOINT]
+FAILED tests/release_qa/test_preflight_regressions.py::test_malformed_url_returns_fixed_json_without_stderr_secret[invalid-port-OBJECT_STORE_ENDPOINT]
+FAILED tests/release_qa/test_preflight_regressions.py::test_compose_runtime_url_cannot_differ_from_validated_connection
+FAILED tests/release_qa/test_preflight_regressions.py::test_compose_migration_must_use_the_validated_owner_url
+FAILED tests/release_qa/test_preflight_regressions.py::test_pinned_compose_image_cannot_be_rebuilt_from_local_source
+FAILED tests/release_qa/test_preflight_regressions.py::test_missing_compose_is_a_controlled_failure_without_a_private_path
+33 failed, 2 passed, 1 warning in 1.28s
+
