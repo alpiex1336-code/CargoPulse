@@ -146,7 +146,7 @@ export function PolicyWorkflow({
                   setId(e.target.value);
                   setReview(undefined);
                 }}
-                pattern="[a-fA-F0-9-]{36}"
+                pattern="[a-fA-F0-9\-]{36}"
                 placeholder="UUID"
               />
             </label>

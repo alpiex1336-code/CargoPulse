@@ -5,7 +5,6 @@ balance, DG segregation or airline approval are modelled. Nothing is persisted o
 """
 
 from .planner import (
-    MODEL_VERSION,
     SCOPE,
     VOLUMETRIC_KG_PER_M3,
     SandboxFlight,
@@ -16,7 +15,6 @@ from .planner import (
 )
 
 __all__ = [
-    "MODEL_VERSION",
     "SCOPE",
     "VOLUMETRIC_KG_PER_M3",
     "SandboxFlight",

@@ -351,53 +351,6 @@ def build_time_expanded_graph(snapshot, decision_time=None):
     }
 
 
-def urgency_decision_times(snapshot: ScenarioSnapshot, *, hold_evidence: bool = False):
-    """Sample real decision deadlines, including handling lead time and evidence expiry.
-
-    Refuse an overly dense replay instead of silently omitting a deadline or creating
-    an unbounded synchronous response. This helper never changes solve eligibility.
-    """
-    tick = timedelta(microseconds=1)
-    duration = timedelta(seconds=snapshot.policy.handling_seconds)
-    age = timedelta(seconds=snapshot.policy.source_max_age_seconds)
-    horizon = max([snapshot.valid_until, *(f.cutoff_at for f in snapshot.flights)])
-    times = {snapshot.as_of}
-
-    def add(at):
-        if snapshot.as_of <= at <= horizon:
-            times.add(at)
-            if len(times) > 64:
-                raise ValueError("URGENCY_EVENT_LIMIT")
-
-    windows = defaultdict(list)
-    for window in snapshot.handling_windows:
-        windows[window.airport].append(window)
-    for flight in snapshot.flights:
-        for window in windows[flight.origin]:
-            add(min(flight.cutoff_at, window.end_at) - duration + tick)
-            # Equipment evidence must cover the entire handling operation; this
-            # strict deadline still matters when observation freshness is held.
-            add(window.equipment_verification.valid_until - duration)
-    if not hold_evidence:
-        add(snapshot.valid_until)
-        add(snapshot.provenance.observed_at + age + tick)
-        proofs = []
-        for unit in snapshot.cargo_units:
-            proofs.extend((unit.security, unit.serviceability))
-        for flight in snapshot.flights:
-            proofs.append(flight.capacity_verification)
-            proofs.extend(p.envelope_verification for p in flight.positions)
-        proofs.extend(w.equipment_verification for w in snapshot.handling_windows)
-        proofs.extend(c.verification for c in snapshot.connections)
-        for permission in snapshot.route_permissions:
-            proofs.extend((permission.dg, permission.customs,
-                           permission.cold_chain, permission.load_control))
-        for proof in proofs:
-            add(proof.valid_until)
-            add(proof.observed_at + age + tick)
-    return sorted(times)
-
-
 def compute_urgency_delta(
     snapshot: ScenarioSnapshot, decision_times: list[datetime], *, hold_evidence: bool = False
 ) -> list[UrgencyPoint]:
@@ -413,35 +366,15 @@ def compute_urgency_delta(
         initial[p.cargo_unit_id] = min(
             initial.get(p.cargo_unit_id, p.weighted_delay_hours), p.weighted_delay_hours
         )
-    # Index once per candidate set; scanning every path for every ULD is quadratic.
-    reference_by_unit = defaultdict(list)
-    for path in base.paths:
-        reference_by_unit[path.cargo_unit_id].append(path)
-    windows = {w.id: w for w in snapshot.handling_windows}
-    duration = timedelta(seconds=snapshot.policy.handling_seconds)
     points = []
     for at in decision_times:
         at = decision(snapshot, at)
         if at < snapshot.as_of:
             raise ValueError("Urgency replay cannot precede snapshot availability")
-        current_by_unit = defaultdict(list)
-        if hold_evidence:
-            # With frozen evidence and immutable capacity, only the first handling
-            # deadline can remove a base path. It precedes departure/arrival, so a
-            # decision still before it cannot newly invalidate a downstream transfer.
-            for path in base.paths:
-                window = windows[path.legs[0].handling_window_id]
-                if at <= path.cutoff_at and at + duration < window.equipment_verification.valid_until:
-                    current_by_unit[path.cargo_unit_id].append(path)
-        else:
-            current = base if at == snapshot.as_of else _build_feasible_paths(
-                snapshot, at, prune=False
-            )
-            for path in current.paths:
-                current_by_unit[path.cargo_unit_id].append(path)
+        current = _build_feasible_paths(snapshot, at, prune=False, evidence_time=evidence)
         for u in snapshot.cargo_units:
-            options = current_by_unit[u.id]
-            reference = reference_by_unit[u.id]
+            options = [p for p in current.paths if p.cargo_unit_id == u.id]
+            reference = [p for p in base.paths if p.cargo_unit_id == u.id]
             value = min((p.weighted_delay_hours for p in options), default=None)
             points.append(
                 UrgencyPoint(

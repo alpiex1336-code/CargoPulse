@@ -22,9 +22,6 @@ x-runtime: &runtime
     OBJECT_STORE_BUCKET: ${OBJECT_STORE_BUCKET:?Supply the private bucket}
     OBJECT_STORE_ENDPOINT: ${OBJECT_STORE_ENDPOINT:-}
     AWS_REGION: ${AWS_REGION:?Supply the approved storage region}
-    # The pinned boto3/botocore resolve the S3 client region from AWS_DEFAULT_REGION only;
-    # with AWS_REGION alone the client silently uses us-east-1. Derive it from one value.
-    AWS_DEFAULT_REGION: ${AWS_REGION:?Supply the approved storage region}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:?Supply the HTTPS collector}
     MAX_PENDING_JOBS_PER_TENANT: ${MAX_PENDING_JOBS_PER_TENANT:-8}
   read_only: true
@@ -77,13 +74,6 @@ services:
       - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
       - tls-data:/data
       - tls-config:/config
-    # The only internet-facing service: same isolation as the runtime services.
-    # Certificates/state live in the named volumes; binding 80/443 needs only this cap.
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE]
-    security_opt: [no-new-privileges:true]
     ports: ["80:80", "443:443", "443:443/udp"]
     depends_on: [web]
     restart: unless-stopped

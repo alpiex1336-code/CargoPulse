@@ -620,7 +620,40 @@
     "/api/v1/fixtures/recover": {
       "get": {
         "summary": "Fixture",
+        "description": "Without a seed: the fixed reference disruption. With a seed: a random one.",
         "operationId": "fixture_api_v1_fixtures_recover_get",
+        "parameters": [
+          {
+            "name": "seed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seed"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 400,
+              "minimum": 20,
+              "default": 140,
+              "title": "Size"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -633,84 +666,84 @@
             }
           },
           "400": {
-            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Bad Request"
           },
           "401": {
-            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Forbidden"
           },
           "404": {
-            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Not Found"
           },
           "409": {
-            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Conflict"
           },
           "422": {
-            "description": "Unprocessable Entity",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Entity"
           },
           "429": {
-            "description": "Too Many Requests",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Too Many Requests"
           },
           "503": {
-            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Service Unavailable"
           }
         }
       }
@@ -1653,7 +1686,7 @@
     "/api/v1/scenarios/{id}/urgency": {
       "get": {
         "summary": "Urgency",
-        "description": "Immutable replay; held evidence is hypothetical and never feeds approval.",
+        "description": "`evidence=hold` is a visual what-if: evidence judged as of the snapshot.",
         "operationId": "urgency_api_v1_scenarios__id__urgency_get",
         "parameters": [
           {
@@ -1812,9 +1845,9 @@
             "required": false,
             "schema": {
               "type": "number",
-              "maximum": 2.5,
+              "maximum": 1.5,
               "minimum": 1.0,
-              "default": 1.5,
+              "default": 1.1,
               "title": "Demand"
             }
           }
@@ -1826,6 +1859,427 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProtectPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/protect/calibrate": {
+      "get": {
+        "summary": "Protect Calibrate",
+        "description": "Overbooking at which the reference rule offloads 11.28% of booked AWBs.\n\nOnly the reference rule is used here, so the setting cannot favour CargoPulse.",
+        "operationId": "protect_calibrate_api_v1_analysis_protect_calibrate_get",
+        "parameters": [
+          {
+            "name": "flights",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 10,
+              "default": 100,
+              "title": "Flights"
+            }
+          },
+          {
+            "name": "shipments",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 150,
+              "minimum": 20,
+              "default": 150,
+              "title": "Shipments"
+            }
+          },
+          {
+            "name": "seed_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Seed Start"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectCalibration"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/protect/batch": {
+      "get": {
+        "summary": "Protect Batch",
+        "description": "Priority fill and CargoPulse on the same seeded flights, each plan re-checked.",
+        "operationId": "protect_batch_api_v1_analysis_protect_batch_get",
+        "parameters": [
+          {
+            "name": "demand",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 1.6,
+              "minimum": 1.0,
+              "title": "Demand"
+            }
+          },
+          {
+            "name": "flights",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 10,
+              "default": 100,
+              "title": "Flights"
+            }
+          },
+          {
+            "name": "shipments",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 150,
+              "minimum": 20,
+              "default": 150,
+              "title": "Shipments"
+            }
+          },
+          {
+            "name": "seed_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Seed Start"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectBatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/recover/proof": {
+      "get": {
+        "summary": "Recover Proof",
+        "description": "Stateless check of the optimiser on one seeded random disruption.\n\nRuns CargoPulse and both reference rules on the same instance, re-checks every\nplan with the independent validator and, for small instances, compares the\nMILP with an exhaustive search written separately from it.",
+        "operationId": "recover_proof_api_v1_analysis_recover_proof_get",
+        "parameters": [
+          {
+            "name": "seed",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Seed"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 300,
+              "minimum": 4,
+              "default": 8,
+              "title": "Size"
+            }
+          },
+          {
+            "name": "max_wall_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 30,
+              "minimum": 1,
+              "default": 10,
+              "title": "Max Wall Seconds"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoverProof"
                 }
               }
             }
@@ -5426,16 +5880,212 @@
         ],
         "title": "Problem"
       },
+      "ProtectBatch": {
+        "properties": {
+          "synthetic": {
+            "type": "boolean",
+            "const": true,
+            "title": "Synthetic"
+          },
+          "flights": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Flights"
+          },
+          "shipments": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Shipments"
+          },
+          "seed_start": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Seed Start"
+          },
+          "demand": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Demand"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ProtectBatchFlight"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "has_external_write_permission": {
+            "type": "boolean",
+            "const": false,
+            "title": "Has External Write Permission"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "synthetic",
+          "flights",
+          "shipments",
+          "seed_start",
+          "demand",
+          "rows",
+          "has_external_write_permission"
+        ],
+        "title": "ProtectBatch",
+        "description": "Both policies on the same seeded flights; every plan independently re-checked."
+      },
+      "ProtectBatchFlight": {
+        "properties": {
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "booked": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Booked"
+          },
+          "booked_weight_ratio": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Booked Weight Ratio"
+          },
+          "booked_volume_ratio": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Booked Volume Ratio"
+          },
+          "offloaded_fill": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offloaded Fill"
+          },
+          "offloaded_opt": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offloaded Opt"
+          },
+          "priority_offloaded_fill": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Priority Offloaded Fill"
+          },
+          "priority_offloaded_opt": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Priority Offloaded Opt"
+          },
+          "chargeable_fill": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Chargeable Fill"
+          },
+          "chargeable_opt": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Chargeable Opt"
+          },
+          "opt_status": {
+            "type": "string",
+            "enum": [
+              "OPTIMAL",
+              "FEASIBLE",
+              "TIME_LIMIT",
+              "INFEASIBLE"
+            ],
+            "title": "Opt Status"
+          },
+          "check_fill": {
+            "type": "boolean",
+            "title": "Check Fill"
+          },
+          "check_opt": {
+            "type": "boolean",
+            "title": "Check Opt"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "seed",
+          "booked",
+          "booked_weight_ratio",
+          "booked_volume_ratio",
+          "offloaded_fill",
+          "offloaded_opt",
+          "priority_offloaded_fill",
+          "priority_offloaded_opt",
+          "chargeable_fill",
+          "chargeable_opt",
+          "opt_status",
+          "check_fill",
+          "check_opt"
+        ],
+        "title": "ProtectBatchFlight"
+      },
+      "ProtectCalibration": {
+        "properties": {
+          "flights": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Flights"
+          },
+          "shipments": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Shipments"
+          },
+          "seed_start": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Seed Start"
+          },
+          "target_offload_rate": {
+            "type": "string",
+            "title": "Target Offload Rate"
+          },
+          "demand": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Demand"
+          },
+          "reference_offloaded": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Reference Offloaded"
+          },
+          "booked": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Booked"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "flights",
+          "shipments",
+          "seed_start",
+          "target_offload_rate",
+          "demand",
+          "reference_offloaded",
+          "booked",
+          "method"
+        ],
+        "title": "ProtectCalibration",
+        "description": "Overbooking level at which the reference rule offloads the target share of AWBs."
+      },
       "ProtectPlan": {
         "properties": {
           "scope": {
             "type": "string",
             "title": "Scope"
-          },
-          "model_version": {
-            "type": "string",
-            "const": "synthetic-awb-selection-v1",
-            "title": "Model Version"
           },
           "synthetic": {
             "type": "boolean",
@@ -5489,7 +6139,6 @@
         "type": "object",
         "required": [
           "scope",
-          "model_version",
           "synthetic",
           "seed",
           "flight_number",
@@ -5798,6 +6447,287 @@
           "blocking"
         ],
         "title": "QualityIssue"
+      },
+      "RecoverProof": {
+        "properties": {
+          "synthetic": {
+            "type": "boolean",
+            "const": true,
+            "title": "Synthetic"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "max_wall_seconds": {
+            "type": "integer",
+            "title": "Max Wall Seconds"
+          },
+          "instance": {
+            "$ref": "#/components/schemas/RecoverProofInstance"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/RecoverProofPolicy"
+            },
+            "type": "array",
+            "title": "Policies"
+          },
+          "exact": {
+            "$ref": "#/components/schemas/RecoverProofExact"
+          },
+          "cargopulse_not_worse": {
+            "type": "boolean",
+            "title": "Cargopulse Not Worse"
+          },
+          "cargopulse_strictly_better": {
+            "type": "boolean",
+            "title": "Cargopulse Strictly Better"
+          },
+          "objective_rule": {
+            "type": "string",
+            "title": "Objective Rule"
+          },
+          "has_external_write_permission": {
+            "type": "boolean",
+            "const": false,
+            "title": "Has External Write Permission"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "synthetic",
+          "seed",
+          "size",
+          "max_wall_seconds",
+          "instance",
+          "policies",
+          "exact",
+          "cargopulse_not_worse",
+          "cargopulse_strictly_better",
+          "objective_rule",
+          "has_external_write_permission"
+        ],
+        "title": "RecoverProof",
+        "description": "Stateless random-instance check of the Recover optimiser. Nothing is stored or sent."
+      },
+      "RecoverProofExact": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "MATCH",
+              "MISMATCH",
+              "SEARCH_LIMIT",
+              "NOT_RUN"
+            ],
+            "title": "Status"
+          },
+          "unassigned": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unassigned"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objective"
+          },
+          "nodes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Nodes"
+          },
+          "wall_ms": {
+            "type": "string",
+            "title": "Wall Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "unassigned",
+          "objective",
+          "nodes",
+          "wall_ms"
+        ],
+        "title": "RecoverProofExact",
+        "description": "Exhaustive search, written separately from the MILP, for small instances only."
+      },
+      "RecoverProofInstance": {
+        "properties": {
+          "generator": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Generator"
+          },
+          "snapshot_hash": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Snapshot Hash"
+          },
+          "affected_ulds": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Affected Ulds"
+          },
+          "eligible_ulds": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Eligible Ulds"
+          },
+          "flights": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Flights"
+          },
+          "cancelled_flights": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cancelled Flights"
+          },
+          "uld_slots": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Uld Slots"
+          },
+          "candidate_paths": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Candidate Paths"
+          },
+          "pruned_paths": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Pruned Paths"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "generator",
+          "snapshot_hash",
+          "affected_ulds",
+          "eligible_ulds",
+          "flights",
+          "cancelled_flights",
+          "uld_slots",
+          "candidate_paths",
+          "pruned_paths"
+        ],
+        "title": "RecoverProofInstance",
+        "description": "What the seeded random disruption looked like."
+      },
+      "RecoverProofPolicy": {
+        "properties": {
+          "policy": {
+            "type": "string",
+            "enum": [
+              "CARGOPULSE",
+              "EARLIEST_FEASIBLE",
+              "PRIORITY_FIRST"
+            ],
+            "title": "Policy"
+          },
+          "solver_status": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Solver Status"
+          },
+          "assigned": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Assigned"
+          },
+          "unassigned": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unassigned"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objective"
+          },
+          "weighted_delay_hours": {
+            "type": "string",
+            "title": "Weighted Delay Hours"
+          },
+          "optimality_gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Optimality Gap"
+          },
+          "independent_validation": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL"
+            ],
+            "title": "Independent Validation"
+          },
+          "validation_findings": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Validation Findings"
+          },
+          "wall_ms": {
+            "type": "string",
+            "title": "Wall Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "policy",
+          "solver_status",
+          "assigned",
+          "unassigned",
+          "objective",
+          "weighted_delay_hours",
+          "optimality_gap",
+          "independent_validation",
+          "validation_findings",
+          "wall_ms"
+        ],
+        "title": "RecoverProofPolicy",
+        "description": "One policy's plan on the same instance, re-checked by the independent validator."
       },
       "Role": {
         "type": "string",

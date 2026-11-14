@@ -2,19 +2,26 @@
 
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass
 from time import monotonic
 
 import highspy
 
-MODEL_VERSION = "synthetic-awb-selection-v1"
 SCOPE = (
     "SYNTHETIC_PROTECT_SANDBOX; one belly flight; aggregate payload mass and volume only; "
     "no positions, balance, DG segregation or load-control approval"
 )
 VOLUMETRIC_KG_PER_M3 = 167
 SERVICE_WEIGHT = {"GENERAL": 1, "PRIORITY": 2, "EXPRESS": 3}
+SERVICE_RANK = {"GENERAL": 0, "PRIORITY": 1, "EXPRESS": 2}
+# Cargo densities are drawn around the aircraft's own payload/volume ratio
+# (20,000 kg / 120 m3 = 167 kg/m3), so "overbooked by x%" means about x% too much
+# weight and x% too much space, instead of weight silently running far ahead.
+DENSITY_SIGMA = 0.35
+DENSITY_MU = math.log(VOLUMETRIC_KG_PER_M3) - DENSITY_SIGMA**2 / 2
+DENSITY_MIN, DENSITY_MAX = 60.0, 420.0
 
 
 @dataclass(frozen=True)
@@ -48,7 +55,11 @@ class SandboxFlight:
 
 
 def make_flight(seed: int, shipments: int = 45, demand: float = 1.5) -> SandboxFlight:
-    """Seeded synthetic bookings whose total volume is `demand` x the hold volume."""
+    """Seeded synthetic bookings: `demand` = booked / capacity, by volume and on average by weight.
+
+    Densities follow a log-normal centred on the aircraft's payload/volume ratio, so some
+    shipments are light and bulky, some heavy and dense, and the totals stay consistent.
+    """
     rng = random.Random(seed)  # noqa: S311 - reproducible synthetic fixture, not security.
     payload_kg, volume_m3 = 20_000, 120.0
     raw = [rng.uniform(0.6, 6.0) for _ in range(shipments)]
@@ -56,7 +67,7 @@ def make_flight(seed: int, shipments: int = 45, demand: float = 1.5) -> SandboxF
     items = []
     for index, size in enumerate(raw, start=1):
         volume = round(max(0.2, size * scale), 2)
-        density = rng.uniform(85, 320)
+        density = min(DENSITY_MAX, max(DENSITY_MIN, rng.lognormvariate(DENSITY_MU, DENSITY_SIGMA)))
         roll = rng.random()
         service = "EXPRESS" if roll < 0.12 else "PRIORITY" if roll < 0.35 else "GENERAL"
         items.append(
@@ -98,6 +109,13 @@ def plan_priority_fill(flight: SandboxFlight) -> tuple[set[str], dict]:
     return loaded, {"status": "GREEDY_REFERENCE", "solve_ms": 0.0}
 
 
+def class_weights(flight: SandboxFlight) -> list[float]:
+    """Strict priority order as one objective: any express beats any number of priority,
+    any priority beats any number of general. Exact while (n + 1)**2 * n < 2**53."""
+    base = len(flight.shipments) + 1
+    return [float(base ** SERVICE_RANK[s.service_class]) for s in flight.shipments]
+
+
 def _highs(flight: SandboxFlight) -> highspy.Highs:
     h = highspy.Highs()
     for key, value in {
@@ -121,12 +139,14 @@ def _highs(flight: SandboxFlight) -> highspy.Highs:
 
 
 def plan_with_optimizer(flight: SandboxFlight) -> tuple[set[str], dict]:
-    """Stage 1: most priority-weighted shipments. Stage 2: hold it, maximise chargeable kg."""
+    """Stage 1: most express, then priority, then general shipments (strict order).
+    Stage 2: hold that and maximise chargeable kg."""
     started = monotonic()
     h = _highs(flight)
     n = len(flight.shipments)
-    for i, s in enumerate(flight.shipments):
-        h.changeColCost(i, float(s.priority_weight))
+    weights = class_weights(flight)
+    for i, w in enumerate(weights):
+        h.changeColCost(i, w)
     h.run()
     status = h.getModelStatus()
     if status == highspy.HighsModelStatus.kInfeasible:
@@ -134,8 +154,7 @@ def plan_with_optimizer(flight: SandboxFlight) -> tuple[set[str], dict]:
     stage1_optimal = status == highspy.HighsModelStatus.kOptimal
     best = round(h.getInfo().objective_function_value)
     if stage1_optimal:
-        h.addRow(best, highspy.kHighsInf, n, list(range(n)),
-                 [float(s.priority_weight) for s in flight.shipments])
+        h.addRow(best, highspy.kHighsInf, n, list(range(n)), weights)
         for i, s in enumerate(flight.shipments):
             h.changeColCost(i, float(s.chargeable_kg))
         h.run()

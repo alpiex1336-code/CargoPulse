@@ -3,9 +3,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Urgency } from "./urgency";
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { api } from "@/lib/api";
 import type { Model, Scenario, Job, Principal } from "@/lib/types";
 import { useLocale } from "./locale";
+import type { SwarmMoment } from "./fx/solve-swarm";
+
+/** The solve moment canvas, lazy so the page opens without it. */
+const SolveSwarm = dynamic(() => import("./fx/solve-swarm"), { ssr: false });
 import {
   Badge,
   Empty,
@@ -38,6 +43,13 @@ export function ScenarioWorkspace({ id }: { id: string }) {
   const [zone, setZone] = useState("UTC");
   const scenario = resource.data;
   const jobId = job?.id || scenario?.latest_job_id;
+  // The solve moment lives here, not in the swarm, so it survives the scenario
+  // reload that follows a finished job. "live" only after a real active job is seen.
+  const [moment, setMoment] = useState<SwarmMoment>("none");
+  useEffect(() => {
+    if (job && ["QUEUED", "RUNNING", "VALIDATING"].includes(job.status)) setMoment("live");
+  }, [job?.id, job?.status]);
+  const glow = moment === "landed" || moment === "done";
   useEffect(() => {
     if (!jobId) return;
     let cancelled = false;
@@ -188,6 +200,14 @@ export function ScenarioWorkspace({ id }: { id: string }) {
           </strong>
         </div>
       </div>
+      <SolveSwarm
+        units={scenario.snapshot?.cargo_units ?? []}
+        flights={scenario.snapshot?.flights ?? []}
+        job={job}
+        planId={job?.plan_id ?? scenario.latest_plan_id}
+        moment={moment}
+        setMoment={setMoment}
+      />
       <div className="workspace-grid">
         <div className="workspace-body">
           <div
@@ -564,7 +584,7 @@ export function ScenarioWorkspace({ id }: { id: string }) {
             ) : null}
           </div>
         </div>
-        <aside className="decision-rail">
+        <aside className="decision-rail wow-rail" data-solving={moment === "live" || undefined}>
           <p className="eyebrow">{t("PROPOSAL CONTROL", "建議方案控制")}</p>
           <h2>{t("Request a verified plan", "要求已驗證方案")}</h2>
           <p>
@@ -630,7 +650,11 @@ export function ScenarioWorkspace({ id }: { id: string }) {
                 </div>
               ) : null}
               {job.plan_id ? (
-                <Link className="button wide" href={`/plans/${job.plan_id}`}>
+                <Link
+                  className={glow ? "button wide wow-cta" : "button wide"}
+                  href={`/plans/${job.plan_id}`}
+                >
+                  {glow ? <span className="wow-cta-sheen" aria-hidden="true" /> : null}
                   {t("Review proposal", "檢視建議方案")} →
                 </Link>
               ) : null}
@@ -670,7 +694,7 @@ export function ScenarioWorkspace({ id }: { id: string }) {
                   required
                   value={sourceId}
                   onChange={(e) => setSourceId(e.target.value)}
-                  pattern="[a-fA-F0-9-]{36}"
+                  pattern="[a-fA-F0-9\-]{36}"
                   placeholder="UUID"
                 />
               </label>

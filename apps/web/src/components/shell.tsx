@@ -1,4 +1,8 @@
 "use client";
+import { FxControls } from "@/components/fx/fx-controls";
+import { PageTransition } from "@/components/fx/page-transition";
+import { PresentButton, PresentTour } from "@/components/fx/tour";
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -9,15 +13,44 @@ import {
   hideSession, verifyWorkspaceSession,
   SESSION_BOUNDARY_EVENT, SESSION_BOUNDARY_KEY, type BoundaryReason,
 } from "@/lib/session-boundary";
+import {
+  BadgeCheck, BookOpen, Cable, FileCheck2, Lock, LogOut, Scale, ScrollText, TowerControl, UserRound,
+} from "lucide-react";
 import { LocaleSwitch, useLocale } from "./locale";
-const navigation = [
-  ["/operations", "Recovery desk", "復原作業台", "01"],
-  ["/protect", "Protect sandbox", "Protect 沙盒", "02"],
-  ["/evidence", "Evidence", "證據", "03"],
-  ["/policies", "Policies", "政策", "04"],
-  ["/integrations", "Integrations", "整合", "05"],
-  ["/audit", "Audit trail", "稽核紀錄", "06"],
-  ["/help", "Operator guide", "操作指引", "07"],
+import { BrandMark } from "./kit/brand-mark";
+import { ArrivalBackdrop } from "./chart/arrival";
+import { FlapNumber } from "./kit/flap-number";
+import { UldIcon } from "./kit/uld-icon";
+/** The two things people come here to do. */
+const primary = [
+  {
+    href: "/operations",
+    also: "/plans",
+    label: ["Recover", "復原"],
+    hint: ["Re-plan cargo after a disruption", "中斷後重新安排貨物"],
+    Icon: TowerControl,
+  },
+  {
+    href: "/protect",
+    also: null,
+    label: ["Protect", "保護"],
+    hint: ["Plan one flight before cutoff", "在截止前規劃單一航班"],
+    Icon: UldIcon,
+  },
+  {
+    href: "/proof",
+    also: null,
+    label: ["Proof", "驗證"],
+    hint: ["Check the algorithm on random data", "以隨機資料核對演算法"],
+    Icon: BadgeCheck,
+  },
+] as const;
+const secondary = [
+  ["/evidence", "Evidence", "證據", FileCheck2],
+  ["/policies", "Policies", "政策", Scale],
+  ["/integrations", "Integrations", "整合", Cable],
+  ["/audit", "Audit trail", "稽核紀錄", ScrollText],
+  ["/help", "Operator guide", "操作指引", BookOpen],
 ] as const;
 export function Shell({
   user,
@@ -112,9 +145,16 @@ export function Shell({
   }
   if (phase !== "ready") {
     return (
+      <>
+      {phase === "checking" ? <ArrivalBackdrop always /> : null}
       <main className="service-error" data-testid="session-boundary">
-        <LocaleSwitch />
-        <p className="eyebrow">CargoPulse</p>
+        <div className="service-error-top">
+          <p className="brand">
+            <BrandMark />
+            CargoPulse
+          </p>
+          <LocaleSwitch />
+        </div>
         <h1>{phase === "checking"
           ? t("Verifying your session…", "正在驗證您的登入……")
           : outcome === "confirmed" ? t("Signed out", "已登出")
@@ -130,14 +170,15 @@ export function Shell({
                 : reason === "offline"
                   ? t("You are offline. Server sign-out is not confirmed. Reconnect and sign in again.", "您目前離線。尚未確認伺服器登出，請重新連線後登入。")
                   : t("Server sign-out is not confirmed. Sign in again before opening private records.", "尚未確認伺服器登出。請先重新登入，才再次開啟私人紀錄。")}</p>
-        {phase === "hidden" ? <>
+        {phase === "hidden" ? <div className="actions">
           <a className="button primary" href="/login">{t("Sign in again", "重新登入")}</a>
-          {outcome !== "confirmed" ? <button className="quiet" disabled={outcome === "pending"} onClick={logout}>
+          {outcome !== "confirmed" ? <button className="button" disabled={outcome === "pending"} onClick={logout}>
             {t("Retry sign out", "重試登出")}
           </button> : null}
-        </> : null}
-        <p>SYNTHETIC / NOT CONNECTED</p>
+        </div> : null}
+        <p className="placard">SYNTHETIC / NOT CONNECTED</p>
       </main>
+      </>
     );
   }
   return (
@@ -145,103 +186,146 @@ export function Shell({
       <a className="skip" href="#main">
         {t("Skip to content", "跳至主要內容")}
       </a>
-      <aside className="sidebar">
-        <Link href="/operations" className="brand">
-          <span className="brand-symbol" aria-hidden="true">
-            C<span>↗</span>
-          </span>
-          <span>
-            CargoPulse<small>{t("OPERATIONS WORKSPACE", "作業工作區")}</small>
-          </span>
+      <aside className="rail">
+        <Link href="/operations" className="rail-brand" aria-label="CargoPulse">
+          <BrandMark />
+          <span aria-hidden="true">CargoPulse</span>
         </Link>
-        <p className="nav-label">{t("WORKSPACE", "工作區")}</p>
         <nav aria-label={t("Main navigation", "主要導覽")}>
-          {navigation.map(([href, en, zh, n]) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={pathname.startsWith(href) ? "page" : undefined}
-            >
-              <span>{n}</span>
-              {t(en, zh)}
-            </Link>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <p className="nav-label">{t("OPERATING BOUNDARY", "作業範圍")}</p>
-          <p>
-            {t(
-              "Decision support. Human authority.",
-              "決策支援。由人員掌握決策權。",
-            )}
+          <div className="nav-primary">
+            {primary.map(({ href, also, label, hint, Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className="rail-link"
+                aria-current={
+                  pathname.startsWith(href) || (also && pathname.startsWith(also)) ? "page" : undefined
+                }
+              >
+                <Icon size={22} strokeWidth={1.5} aria-hidden="true" />
+                <span>
+                  <strong>{t(label[0], label[1])}</strong>
+                  <small>{t(hint[0], hint[1])}</small>
+                </span>
+              </Link>
+            ))}
+          </div>
+          <p className="nav-label" id="nav-records">
+            {t("Records and settings", "紀錄及設定")}
           </p>
-          <span className="badge">
-            {t("EXTERNAL WRITES DISABLED", "外部寫入已停用")}
-          </span>
-          <Link href="/protect" className="muted-link">
-            {t("Protect · synthetic sandbox", "Protect · 合成沙盒")}
-          </Link>
-        </div>
+          <div className="nav-secondary" role="group" aria-labelledby="nav-records">
+            {secondary.map(([href, en, zh, Icon]) => (
+              <Link
+                key={href}
+                href={href}
+                className="rail-link"
+                aria-current={pathname.startsWith(href) ? "page" : undefined}
+              >
+                <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
+                <span>{t(en, zh)}</span>
+              </Link>
+            ))}
+          </div>
+        </nav>
+        <p className="rail-next">
+          {t("CargoPulse recommends. A person decides.", "CargoPulse 提出建議，由人員作出決定。")}
+        </p>
       </aside>
       <div className="workspace">
-        <div className="topbar">
-          <div className="tenant">
-            <span className="tenant-dot" aria-hidden="true" />
-            <div>
-              <strong>{t("Tenant workspace", "租戶工作區")}</strong>
-              <code>{user.tenant_id}</code>
-            </div>
-          </div>
-          <div className="account">
-            <LocaleSwitch />
-            <span>
-              {user.roles.join(" · ")}
-              <small>
-                {user.auth_mode === "development"
-                  ? t("DEVELOPMENT IDENTITY", "開發身分")
-                  : "OIDC"}{" "}
-                · {user.subject}
-              </small>
+        <header className="topbar">
+          <p className="demo-line">
+            <span className="demo-flag">SYNTHETIC / NOT CONNECTED</span>
+            <span className="demo-note">
+              {t("Demo data. Nothing is sent to an airline.", "示範資料。不會向航空公司傳送任何資料。")}
             </span>
-            {user.auth_mode === "development" ? (
-              <button
-                className="quiet"
-                onClick={() => {
-                  hideSession("signin");
-                  window.location.assign(`/login?switch=1&next=${encodeURIComponent(pathname + location.search)}`);
-                }}
-              >
-                {t("Switch role", "切換角色")}
-              </button>
-            ) : null}
-            <button className="quiet" onClick={logout}>
-              {t("Sign out", "登出")}
-            </button>
+          </p>
+          <HubClock />
+          <PresentButton />
+          <FxControls />
+          <LocaleSwitch />
+          <div
+            className="account"
+            title={`${t("Tenant", "租戶")}: ${user.tenant_id}
+${
+              user.auth_mode === "development" ? t("Development identity", "開發身分") : "OIDC"
+            }: ${user.subject}`}
+          >
+            <UserRound size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              {t("Signed in as", "登入身分：")} <strong>{user.roles.map(roleName).join(", ")}</strong>
+            </span>
           </div>
-        </div>
-        <div className="evidence-strip">
-          <span>SYNTHETIC / NOT CONNECTED</span>
-          <span>
-            {t(
-              "Proposals and decisions remain inside CargoPulse.",
-              "建議方案及決策僅記錄於 CargoPulse。",
-            )}
-          </span>
-        </div>
+          {user.auth_mode === "development" ? (
+            <button
+              className="quiet"
+              onClick={() => {
+                hideSession("signin");
+                window.location.assign(`/login?switch=1&next=${encodeURIComponent(pathname + location.search)}`);
+              }}
+            >
+              {t("Switch role", "切換角色")}
+            </button>
+          ) : null}
+          <button className="quiet" onClick={logout}>
+            <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+            {t("Sign out", "登出")}
+          </button>
+        </header>
         <main id="main" tabIndex={-1}>
-          {children}
+          <PageTransition>{children}</PageTransition>
         </main>
-        <footer>
-          <span>
-            CargoPulse ·{" "}
-            {t("Synthetic recovery evaluation", "合成資料復原評估")}
-          </span>
-          <div>
+        <Suspense fallback={null}>
+          <PresentTour />
+        </Suspense>
+        <footer className="boundary">
+          <p>
+            <Lock size={14} strokeWidth={2} aria-hidden="true" />
+            {t(
+              "Proposals and decisions stay inside CargoPulse. Nothing is written to outside systems.",
+              "建議方案及決策僅保留於 CargoPulse，不會寫入外部系統。",
+            )}
+          </p>
+          <nav aria-label={t("Notices", "聲明")}>
             <Link href="/privacy">{t("Privacy", "私隱")}</Link>
             <Link href="/terms">{t("Terms", "使用條款")}</Link>
-          </div>
+          </nav>
         </footer>
       </div>
+    </div>
+  );
+}
+/** "data_steward" → "Data steward". Role identifiers come from the service. */
+function roleName(role: string) {
+  const words = role.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+const hktTime = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Hong_Kong", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+const utcTime = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+/** The device clock, shown in Hong Kong time and UTC. Tiles flip when a minute passes. */
+function HubClock() {
+  const { t } = useLocale();
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const hkt = now ? hktTime.format(now) : null;
+  const utc = now ? utcTime.format(now) : null;
+  return (
+    <div className="hub-clock" role="group" aria-label={t("Current time", "目前時間")}>
+      <span>
+        <abbr title={t("Hong Kong Time", "香港時間")}>HKT</abbr>
+        <FlapNumber value={hkt} minLength={5} size="sm" label={hkt ?? ""} />
+      </span>
+      <span>
+        <abbr title={t("Coordinated Universal Time", "協調世界時")}>UTC</abbr>
+        <FlapNumber value={utc} minLength={5} size="sm" label={utc ?? ""} />
+      </span>
     </div>
   );
 }

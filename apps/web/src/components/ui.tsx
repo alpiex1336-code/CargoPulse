@@ -1,7 +1,12 @@
 "use client";
+import { ShimmerTitle } from "@/components/fx/shimmer-title";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useLocale } from "./locale";
+import { Panel } from "./kit/panel";
+import { plain } from "@/lib/plain";
+import { cn } from "@/lib/utils";
+import { StatusChip, statusOf } from "./kit/status-chip";
 export function useResource<T>(path: string | null) {
   const [state, setState] = useState<{
     data?: T;
@@ -61,7 +66,7 @@ export function ErrorNotice({ error }: { error: unknown }) {
 export function Loading() {
   const { t } = useLocale();
   return (
-    <p role="status" className="empty">
+    <p role="status" className="empty loading">
       {t("Loading operational records…", "正在載入作業紀錄……")}
     </p>
   );
@@ -69,34 +74,71 @@ export function Loading() {
 export function Empty({ children }: { children: React.ReactNode }) {
   return <div className="empty">{children}</div>;
 }
+/** A status in plain words; the service code stays in the tooltip. */
 export function Badge({ value }: { value: string }) {
-  const good = ["PASS", "READY", "COMPLETED", "APPROVED"].includes(value);
-  const bad = /FAIL|BLOCK|QUARANTIN|STALE|ERROR|NO_FEASIBLE/.test(value);
+  const { t } = useLocale();
+  const status = statusOf(value);
   return (
-    <span className={`badge ${good ? "good" : bad ? "bad" : ""}`}>
-      {value.replaceAll("_", " ")}
+    <StatusChip
+      status={status}
+      title={value}
+      className={cn("badge-chip", status === "verify" && "warn")}
+    >
+      {plain(value, t)}
+    </StatusChip>
+  );
+}
+/** Reasons in plain words, de-duplicated; the codes stay in the tooltip. */
+export function Reasons({ codes }: { codes: readonly string[] | null | undefined }) {
+  const { t } = useLocale();
+  const unique = [...new Set(codes ?? [])];
+  if (!unique.length) return <span>—</span>;
+  return (
+    <span className="reasons" title={unique.join(", ")}>
+      {[...new Set(unique.map((code) => plain(code, t)))].join("; ")}
     </span>
   );
 }
+/** Supporting detail, folded away until asked for. */
+export function Fold({
+  title,
+  count,
+  open = false,
+  children,
+}: {
+  title: string;
+  count?: number;
+  open?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <details className="panel fold" open={open}>
+      <summary>
+        <span>{title}</span>
+        {count !== undefined ? <span className="fold-count">{count}</span> : null}
+      </summary>
+      <div className="fold-body">{children}</div>
+    </details>
+  );
+}
 export function PageHeader({
-  eyebrow,
   title,
   description,
   action,
 }: {
-  eyebrow: string;
+  /** Kept for callers; the rail and the title already say where you are. */
+  eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   action?: React.ReactNode;
 }) {
   return (
     <header className="page-header">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
-        <h1>{title}</h1>
-        <p className="lede">{description}</p>
+        <ShimmerTitle text={title} />
+        {description ? <p className="lede">{description}</p> : null}
       </div>
-      {action}
+      {action ? <div className="page-header-action">{action}</div> : null}
     </header>
   );
 }
@@ -149,19 +191,17 @@ export function Section({
   title,
   children,
   aside,
+  className,
 }: {
   title: string;
   children: React.ReactNode;
   aside?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="panel">
-      <div className="section-heading">
-        <h2>{title}</h2>
-        {aside}
-      </div>
+    <Panel title={title} aside={aside} className={className}>
       {children}
-    </section>
+    </Panel>
   );
 }
 export function Table({

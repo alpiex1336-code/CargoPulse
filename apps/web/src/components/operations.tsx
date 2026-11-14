@@ -1,24 +1,36 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CsvImport } from "./csv-import";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import type { Model, Snapshot, Principal } from "@/lib/types";
+import { plain } from "@/lib/plain";
 import { useLocale } from "./locale";
+import { DeskProvider, DeskHero, ScenarioList } from "./desk";
+import { StartDemo } from "./start-demo";
 import {
   Badge,
-  Empty,
   ErrorNotice,
   Hash,
   JsonDetails,
   Loading,
   PageHeader,
   Section,
-  Table,
-  Time,
   useResource,
 } from "./ui";
+const STATES = [
+  "ALL",
+  "NEEDS_VERIFICATION",
+  "READY",
+  "SOLVING",
+  "PLAN_READY",
+  "NO_FEASIBLE_PLAN",
+  "SOLVER_ERROR",
+  "APPROVED",
+  "REJECTED",
+  "ESCALATED",
+  "STALE",
+];
 export function Operations() {
   const { t } = useLocale();
   const router = useRouter();
@@ -31,9 +43,13 @@ export function Operations() {
   const [state, setState] = useState("ALL");
   const [input, setInput] = useState("");
   const [source, setSource] = useState("");
+  const [manualOpen, setManualOpen] = useState(false);
   useEffect(() => {
     const sourceId = new URLSearchParams(location.search).get("source");
-    if (sourceId && /^[a-fA-F0-9-]{36}$/.test(sourceId)) setSource(sourceId);
+    if (sourceId === null) return;
+    // Arriving with a committed source means the manual flow is in progress.
+    setManualOpen(true);
+    if (/^[a-fA-F0-9-]{36}$/.test(sourceId)) setSource(sourceId);
   }, []);
   const [title, setTitle] = useState("");
   const [validated, setValidated] = useState<Model<"ImportRecord">>();
@@ -113,13 +129,12 @@ export function Operations() {
         .includes(filter.toLowerCase()),
   );
   return (
-    <>
+    <DeskProvider scenarios={records.data?.items} loading={records.loading}>
       <PageHeader
-        eyebrow={t("RECOVER / OPERATIONS", "RECOVER / 作業")}
         title={t("Recovery desk", "復原作業台")}
         description={t(
-          "Immutable incidents. Verified inputs. Human decisions.",
-          "不可變更的事件快照。已驗證輸入。人員決策。",
+          "When flights are cancelled, CargoPulse proposes where each container should go. A person decides.",
+          "航班取消時，CargoPulse 會建議每個貨櫃的去向，並由人員作出決定。",
         )}
         action={
           <button onClick={records.reload} className="button">
@@ -127,114 +142,39 @@ export function Operations() {
           </button>
         }
       />
-      <div className="toolbar">
-        <label>
-          {t("Search loaded incidents", "搜尋已載入事件")}
-          <input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder={t(
-              "Title, event or scenario ID",
-              "標題、事件或情境 ID",
-            )}
-          />
-        </label>
-        <label>
-          {t("State", "狀態")}
-          <select value={state} onChange={(e) => setState(e.target.value)}>
-            {[
-              "ALL",
-              "NEEDS_VERIFICATION",
-              "READY",
-              "SOLVING",
-              "PLAN_READY",
-              "NO_FEASIBLE_PLAN",
-              "SOLVER_ERROR",
-              "APPROVED",
-              "REJECTED",
-              "ESCALATED",
-              "STALE",
-            ].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <DeskHero />
+      <StartDemo me={me.data} />
       <ErrorNotice error={records.error} />
-      {records.loading ? <Loading /> : null}
       <Section
-        title={t("Incident queue", "事件佇列")}
+        className="rise rise-2"
+        title={t("Scenarios", "情境")}
         aside={
           <span className="muted">
-            {t("Up to 50 records · UTC", "最多 50 筆紀錄 · UTC")}
+            {t("Newest 50 · times in UTC", "最新 50 筆 · 時間為 UTC")}
           </span>
         }
       >
-        {items?.length ? (
-          <Table
-            caption={t("Recovery scenarios", "復原情境")}
-            headers={[
-              t("Incident / scenario", "事件 / 情境"),
-              t("Status", "狀態"),
-              t("Affected", "受影響單位"),
-              t("Input as of / source", "輸入時間 / 來源"),
-              t("Review", "檢視"),
-            ]}
-          >
-            {items.map((s) => (
-              <tr key={s.id}>
-                <td>
-                  <Link className="record-title" href={`/operations/${s.id}`}>
-                    {s.snapshot.title}
-                  </Link>
-                  <small>
-                    {s.snapshot.event_id} · v{s.version} · {s.id}
-                  </small>
-                </td>
-                <td>
-                  <Badge value={s.state} />
-                  {!s.current ? (
-                    <small>{t("Superseded", "已被新版本取代")}</small>
-                  ) : null}
-                  <small>
-                    {s.quality_issues.filter((q) => q.blocking).length}{" "}
-                    {t("blocking quality issues", "項阻擋性品質問題")}
-                  </small>
-                </td>
-                <td>
-                  {s.snapshot.cargo_units.length} ULDs
-                  <small>
-                    {
-                      new Set(
-                        s.snapshot.cargo_units.flatMap((u) =>
-                          u.pieces.map((p) => p.awb_id),
-                        ),
-                      ).size
-                    }{" "}
-                    AWBs
-                  </small>
-                </td>
-                <td>
-                  <Time value={s.snapshot.as_of} />
-                  <small>{s.snapshot.provenance.source_id}</small>
-                  <small>{s.snapshot.evidence_tier}</small>
-                </td>
-                <td>
-                  <Link className="text-link" href={`/operations/${s.id}`}>
-                    {t("Open workspace", "開啟工作區")} →
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        ) : !records.loading ? (
-          <Empty>
-            {t(
-              "No matching scenarios. Import a synthetic snapshot to begin.",
-              "沒有符合條件的情境。請匯入合成資料快照以開始。",
-            )}
-          </Empty>
-        ) : null}
+        <div className="toolbar slim">
+          <label>
+            {t("Search loaded incidents", "搜尋已載入事件")}
+            <input
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder={t("Type part of a scenario name", "輸入情境名稱的一部分")}
+            />
+          </label>
+          <label>
+            {t("State", "狀態")}
+            <select value={state} onChange={(e) => setState(e.target.value)}>
+              {STATES.map((s) => (
+                <option key={s} value={s} title={s}>
+                  {plain(s, t)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {records.loading ? <Loading /> : <ScenarioList items={items ?? []} />}
       </Section>
       <div className="actions queue-pages">
         <button
@@ -252,9 +192,17 @@ export function Operations() {
           {t("Next page", "下一頁")} →
         </button>
       </div>
+      <details
+        className="manual"
+        open={manualOpen}
+        onToggle={(e) => setManualOpen(e.currentTarget.open)}
+      >
+        <summary>
+          {t("Import your own data (manual steps)", "匯入自己的資料（手動步驟）")}
+        </summary>
       <div className="two-col">
         <Section
-          title={t("01 / Validate & commit source", "01 / 驗證並提交來源")}
+          title={t("Step 1: check and save the data", "步驟 1：檢查並儲存資料")}
         >
           <p>
             {t(
@@ -346,7 +294,7 @@ export function Operations() {
           ) : null}
         </Section>
         <Section
-          title={t("02 / Create recovery scenario", "02 / 建立復原情境")}
+          title={t("Step 2: create the scenario", "步驟 2：建立情境")}
         >
           <p>
             {t(
@@ -362,7 +310,7 @@ export function Operations() {
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 placeholder="UUID"
-                pattern="[a-fA-F0-9-]{36}"
+                pattern="[a-fA-F0-9\-]{36}"
               />
             </label>
             <label>
@@ -388,35 +336,6 @@ export function Operations() {
               </p>
             ) : null}
           </form>
-          <div className="workflow-note">
-            <h3>{t("Operator sequence", "操作順序")}</h3>
-            <ol>
-              <li>
-                {t(
-                  "Verify source quality and freshness.",
-                  "驗證來源品質及時效。",
-                )}
-              </li>
-              <li>
-                {t(
-                  "Inspect feasible and excluded paths.",
-                  "檢視可行及已排除路徑。",
-                )}
-              </li>
-              <li>
-                {t(
-                  "Request a solve, then review the validated proposal.",
-                  "提出求解要求，再檢視已驗證的建議方案。",
-                )}
-              </li>
-              <li>
-                {t(
-                  "Confirm exact hashes and record a reasoned decision.",
-                  "核對完整雜湊值並記錄有理由支持的決策。",
-                )}
-              </li>
-            </ol>
-          </div>
         </Section>
       </div>
       {busy ? (
@@ -425,6 +344,7 @@ export function Operations() {
         </p>
       ) : null}
       <ErrorNotice error={error} />
-    </>
+      </details>
+    </DeskProvider>
   );
 }

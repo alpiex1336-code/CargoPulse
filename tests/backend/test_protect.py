@@ -15,8 +15,10 @@ def rows(flight):
 
 
 def score(flight, loaded):
+    """Strict order: express count, then priority count, then general count, then chargeable kg."""
     on = [s for s in flight.shipments if s.id in loaded]
-    return sum(s.priority_weight for s in on), sum(s.chargeable_kg for s in on)
+    count = {c: sum(s.service_class == c for s in on) for c in ("EXPRESS", "PRIORITY", "GENERAL")}
+    return count["EXPRESS"], count["PRIORITY"], count["GENERAL"], sum(s.chargeable_kg for s in on)
 
 
 def test_generator_is_deterministic_and_bounded():
@@ -36,7 +38,7 @@ def test_optimizer_is_feasible_and_never_worse_than_priority_fill(seed):
     assert info["status"] == "OPTIMAL"
     for loaded in (optimized, filled):
         assert check_protect_load(rows(flight), loaded, flight.payload_kg, flight.volume_m3) == []
-    # Lexicographic objective: priority-weighted count first, then chargeable weight.
+    # Lexicographic objective: class counts in strict priority order, then chargeable weight.
     assert score(flight, optimized) >= score(flight, filled)
 
 

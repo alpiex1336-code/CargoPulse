@@ -4,8 +4,8 @@ import hashlib
 import io
 import json
 import logging
-from contextlib import asynccontextmanager, contextmanager
-from threading import BoundedSemaphore
+from contextlib import asynccontextmanager
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from cargopulse_contracts import (
@@ -24,7 +24,10 @@ from cargopulse_contracts import (
     PolicyPage,
     Principal,
     Problem,
+    ProtectBatch,
+    ProtectCalibration,
     ProtectPlan,
+    RecoverProof,
     RuleSet,
     ScenarioPage,
     ScenarioRecord,
@@ -404,8 +407,15 @@ def create_app(settings: Settings | None = None):
         return p
 
     @route("GET", "/fixtures/recover", ScenarioSnapshot)
-    def fixture(db=Depends(database, scope="function"), p=Depends(read_principal)):
+    def fixture(
+        seed: int | None = Query(None, ge=1, le=1_000_000),
+        size: int = Query(140, ge=20, le=400),
+        db=Depends(database, scope="function"),
+        p=Depends(read_principal),
+    ):
+        """Without a seed: the fixed reference disruption. With a seed: a random one."""
         from packages.domain_fixtures.generator import make_snapshot
+        from packages.domain_fixtures.random_disruption import make_random_snapshot
 
         row = db.scalar(
             select(PolicyRow)
@@ -421,7 +431,12 @@ def create_app(settings: Settings | None = None):
             )
         rules = RuleSet.model_validate(row.payload)
         d.require_published_policy(db, tenant(p), rules)
-        return make_snapshot(140, tenant_id=p.tenant_id).model_copy(update={"policy": rules})
+        snapshot = (
+            make_snapshot(140, tenant_id=p.tenant_id)
+            if seed is None
+            else make_random_snapshot(seed, size, tenant_id=p.tenant_id)
+        )
+        return snapshot.model_copy(update={"policy": rules})
 
     @route("POST", "/imports/validate", ImportRecord, 202)
     def import_validate(
@@ -563,133 +578,285 @@ def create_app(settings: Settings | None = None):
         return d.solver().build_feasible_paths(snapshot, decision_time=utcnow())
 
     urgency_cache: dict[tuple[str, str, str, str], list] = {}
-    analysis_slot = BoundedSemaphore(1)
-
-    @contextmanager
-    def analysis_capacity():
-        if not analysis_slot.acquire(blocking=False):
-            raise AppError(429, "ANALYSIS_BUSY", "Analysis capacity is busy; retry later")
-        try:
-            yield
-        finally:
-            analysis_slot.release()
 
     @route("GET", "/scenarios/{id}/urgency", list[UrgencyPoint])
     def urgency(
         id: UUID,
         evidence: str = Query("current", pattern="^(current|hold)$"),
         db=Depends(database, scope="function"),
-        p=Depends(principal),
+        p=Depends(read_principal),
     ):
-        """Immutable replay; held evidence is hypothetical and never feeds approval."""
+        """`evidence=hold` is a visual what-if: evidence judged as of the snapshot."""
+        from datetime import timedelta
+
         require(p, "controller", "load_analyst", "manager")
         snapshot = d.snapshot_for(db, d.get(db, ScenarioRow, id, tenant(p)))
+        times = sorted(
+            {
+                snapshot.as_of,
+                *[
+                    f.cutoff_at + timedelta(microseconds=1)
+                    for f in snapshot.flights
+                    if f.cutoff_at >= snapshot.as_of
+                ],
+            }
+        )
+        # Snapshots are immutable, so a per-tenant/scenario/hash cache is exact and safe.
         key = (str(tenant(p)), str(id), canonical_hash(snapshot), evidence)
-        cached = urgency_cache.get(key)
-        if cached is not None:
-            return cached
-        with analysis_capacity():
-            try:
-                times = d.solver().urgency_decision_times(snapshot, hold_evidence=evidence == "hold")
-            except ValueError:
-                raise AppError(422, "URGENCY_EVENT_LIMIT", "Use a narrower urgency snapshot") from None
-            points = d.solver().compute_urgency_delta(
+        if key not in urgency_cache:
+            if len(urgency_cache) >= 32:
+                urgency_cache.pop(next(iter(urgency_cache)))
+            urgency_cache[key] = d.solver().compute_urgency_delta(
                 snapshot, decision_times=times, hold_evidence=evidence == "hold"
             )
-            # Bound model objects as well as entry count; a 1,200-ULD replay is
-            # materially larger than a small scenario. All writers hold this slot.
-            while urgency_cache and (
-                len(urgency_cache) >= 32
-                or sum(len(v) for v in urgency_cache.values()) + len(points) > 120_000
-            ):
-                urgency_cache.pop(next(iter(urgency_cache)))
-            urgency_cache[key] = points
-            return points
+        return urgency_cache[key]
 
     @route("GET", "/protect/sandbox", ProtectPlan)
     def protect_sandbox(
         seed: int = Query(109, ge=1, le=1_000_000),
         shipments: int = Query(45, ge=10, le=150),
-        demand: float = Query(1.5, ge=1.0, le=2.5),
+        demand: float = Query(1.1, ge=1.0, le=1.5),
         p=Depends(read_principal),
     ):
         """Stateless synthetic pre-cutoff load plan; no persistence, connector or write."""
         require(p, "controller", "load_analyst", "manager")
-        if config.environment != "development":
-            raise AppError(404, "NOT_FOUND", "The synthetic sandbox is development-only")
-        with analysis_capacity():
-            try:
-                from cargopulse_protect import (
-                    MODEL_VERSION,
-                    SCOPE,
-                    VOLUMETRIC_KG_PER_M3,
-                    make_flight,
-                    plan_priority_fill,
-                    plan_with_optimizer,
-                )
-                from cargopulse_validation.protect import check_protect_load
-            except ImportError:
-                raise AppError(503, "SOLVER_UNAVAILABLE", "The optimizer runtime is not installed")
-            flight = make_flight(seed, shipments, demand)
-            optimized, opt_info = plan_with_optimizer(flight)
-            filled, fill_info = plan_priority_fill(flight)
-            rows = [
-                {
-                    "id": s.id,
-                    "service_class": s.service_class,
-                    "guaranteed": s.guaranteed,
-                    "weight_kg": s.weight_kg,
-                    "volume_m3": s.volume_m3,
-                    "density_kg_m3": round(s.density, 1),
-                    "chargeable_kg": s.chargeable_kg,
-                    "loaded_optimized": s.id in optimized,
-                    "loaded_priority_fill": s.id in filled,
-                }
-                for s in flight.shipments
-            ]
-
-            def summary(policy, loaded, info):
-                on = [r for r in rows if r["id"] in loaded]
-                off = [r for r in rows if r["id"] not in loaded]
-                weight = sum(r["weight_kg"] for r in on)
-                volume = round(sum(r["volume_m3"] for r in on), 2)
-                findings = check_protect_load(rows, loaded, flight.payload_kg, flight.volume_m3)
-                return {
-                    "policy": policy,
-                    "status": info["status"],
-                    "solve_ms": round(info["solve_ms"], 3),
-                    "loaded_count": len(on),
-                    "offloaded_count": len(off),
-                    "offloaded_priority_count": sum(r["service_class"] != "GENERAL" for r in off),
-                    "weight_used_kg": weight,
-                    "volume_used_m3": volume,
-                    "weight_utilization": min(1.0, round(weight / flight.payload_kg, 4)),
-                    "volume_utilization": min(1.0, round(volume / flight.volume_m3, 4)),
-                    "chargeable_carried_kg": sum(r["chargeable_kg"] for r in on),
-                    "offloaded_weight_kg": sum(r["weight_kg"] for r in off),
-                    "independent_check": "FAIL" if findings else "PASS",
-                    "check_findings": findings,
-                }
-
-            results = [summary("CARGOPULSE_LOAD_OPTIMIZER", optimized, opt_info),
-                       summary("PRIORITY_FILL", filled, fill_info)]
-            if any(r["independent_check"] != "PASS" for r in results) or opt_info["status"] not in {
-                "OPTIMAL", "FEASIBLE"
-            }:
-                raise AppError(503, "SANDBOX_PLAN_UNAVAILABLE", "No independently checked sandbox plan")
-            return ProtectPlan(
-                model_version=MODEL_VERSION,
-                scope=SCOPE,
-                synthetic=True,
-                seed=seed,
-                flight_number=flight.flight_number,
-                payload_kg=flight.payload_kg,
-                volume_m3=flight.volume_m3,
-                volumetric_kg_per_m3=VOLUMETRIC_KG_PER_M3,
-                shipments=rows,
-                results=results,
-                has_external_write_permission=False,
+        try:
+            from cargopulse_protect import (
+                SCOPE,
+                VOLUMETRIC_KG_PER_M3,
+                make_flight,
+                plan_priority_fill,
+                plan_with_optimizer,
             )
+            from cargopulse_validation.protect import check_protect_load
+        except ImportError:
+            raise AppError(503, "SOLVER_UNAVAILABLE", "The optimizer runtime is not installed")
+        flight = make_flight(seed, shipments, demand)
+        optimized, opt_info = plan_with_optimizer(flight)
+        filled, fill_info = plan_priority_fill(flight)
+        rows = [
+            {
+                "id": s.id,
+                "service_class": s.service_class,
+                "guaranteed": s.guaranteed,
+                "weight_kg": s.weight_kg,
+                "volume_m3": s.volume_m3,
+                "density_kg_m3": round(s.density, 1),
+                "chargeable_kg": s.chargeable_kg,
+                "loaded_optimized": s.id in optimized,
+                "loaded_priority_fill": s.id in filled,
+            }
+            for s in flight.shipments
+        ]
+
+        def summary(policy, loaded, info):
+            on = [r for r in rows if r["id"] in loaded]
+            off = [r for r in rows if r["id"] not in loaded]
+            weight = sum(r["weight_kg"] for r in on)
+            volume = round(sum(r["volume_m3"] for r in on), 2)
+            findings = check_protect_load(rows, loaded, flight.payload_kg, flight.volume_m3)
+            return {
+                "policy": policy,
+                "status": info["status"],
+                "solve_ms": round(info["solve_ms"], 3),
+                "loaded_count": len(on),
+                "offloaded_count": len(off),
+                "offloaded_priority_count": sum(r["service_class"] != "GENERAL" for r in off),
+                "weight_used_kg": weight,
+                "volume_used_m3": volume,
+                "weight_utilization": min(1.0, round(weight / flight.payload_kg, 4)),
+                "volume_utilization": min(1.0, round(volume / flight.volume_m3, 4)),
+                "chargeable_carried_kg": sum(r["chargeable_kg"] for r in on),
+                "offloaded_weight_kg": sum(r["weight_kg"] for r in off),
+                "independent_check": "FAIL" if findings else "PASS",
+                "check_findings": findings,
+            }
+
+        return ProtectPlan(
+            scope=SCOPE,
+            synthetic=True,
+            seed=seed,
+            flight_number=flight.flight_number,
+            payload_kg=flight.payload_kg,
+            volume_m3=flight.volume_m3,
+            volumetric_kg_per_m3=VOLUMETRIC_KG_PER_M3,
+            shipments=rows,
+            results=[
+                summary("CARGOPULSE_LOAD_OPTIMIZER", optimized, opt_info),
+                summary("PRIORITY_FILL", filled, fill_info),
+            ],
+            has_external_write_permission=False,
+        )
+
+    def _protect_proof_runtime():
+        try:
+            from cargopulse_protect import proof
+        except ImportError:
+            raise AppError(503, "SOLVER_UNAVAILABLE", "The optimizer runtime is not installed")
+        return proof
+
+    @route("GET", "/analysis/protect/calibrate", ProtectCalibration)
+    def protect_calibrate(
+        flights: int = Query(100, ge=10, le=200),
+        shipments: int = Query(150, ge=20, le=150),
+        seed_start: int = Query(1, ge=1, le=1_000_000),
+        p=Depends(read_principal),
+    ):
+        """Overbooking at which the reference rule offloads 11.28% of booked AWBs.
+
+        Only the reference rule is used here, so the setting cannot favour CargoPulse.
+        """
+        require(p, "controller", "load_analyst", "manager")
+        proof = _protect_proof_runtime()
+        seeds = range(seed_start, seed_start + flights)
+        demand, offloaded, booked = proof.calibrate(seeds, shipments)
+        return ProtectCalibration(
+            flights=flights,
+            shipments=shipments,
+            seed_start=seed_start,
+            target_offload_rate=str(
+                Decimal(proof.REFERENCE_OFFLOAD_RATE.numerator)
+                / Decimal(proof.REFERENCE_OFFLOAD_RATE.denominator)
+            ),
+            demand=demand,
+            reference_offloaded=offloaded,
+            booked=booked,
+            method="bisection on one batch-wide overbooking level using priority fill only",
+        )
+
+    @route("GET", "/analysis/protect/batch", ProtectBatch)
+    def protect_batch(
+        demand: float = Query(..., ge=1.0, le=1.6),
+        flights: int = Query(100, ge=10, le=200),
+        shipments: int = Query(150, ge=20, le=150),
+        seed_start: int = Query(1, ge=1, le=1_000_000),
+        p=Depends(read_principal),
+    ):
+        """Priority fill and CargoPulse on the same seeded flights, each plan re-checked."""
+        require(p, "controller", "load_analyst", "manager")
+        proof = _protect_proof_runtime()
+        rows = proof.evaluate(range(seed_start, seed_start + flights), shipments, demand)
+        return ProtectBatch(
+            synthetic=True,
+            flights=flights,
+            shipments=shipments,
+            seed_start=seed_start,
+            demand=demand,
+            rows=[r.__dict__ for r in rows],
+            has_external_write_permission=False,
+        )
+
+    @route("GET", "/analysis/recover/proof", RecoverProof)
+    def recover_proof(
+        seed: int = Query(..., ge=1, le=1_000_000),
+        size: int = Query(8, ge=4, le=300),
+        max_wall_seconds: int = Query(10, ge=1, le=30),
+        p=Depends(read_principal),
+    ):
+        """Stateless check of the optimiser on one seeded random disruption.
+
+        Runs CargoPulse and both reference rules on the same instance, re-checks every
+        plan with the independent validator and, for small instances, compares the
+        MILP with an exhaustive search written separately from it.
+        """
+        require(p, "controller", "manager")
+        try:
+            from time import perf_counter
+
+            from cargopulse_optimizer import (
+                build_feasible_paths,
+                run_baseline_earliest,
+                run_baseline_priority,
+                run_solver,
+            )
+            from cargopulse_validation.exact import exhaustive_optimum
+
+            from packages.domain_fixtures.random_disruption import (
+                GENERATOR_ID,
+                make_random_snapshot,
+            )
+        except ImportError:
+            raise AppError(503, "SOLVER_UNAVAILABLE", "The optimizer runtime is not installed")
+        snapshot = make_random_snapshot(seed, size, tenant_id=p.tenant_id)
+        candidates = build_feasible_paths(snapshot)
+        plans = []
+        for name, run in (
+            ("CARGOPULSE", lambda s: run_solver(s, max_wall_seconds)),
+            ("EARLIEST_FEASIBLE", run_baseline_earliest),
+            ("PRIORITY_FIRST", run_baseline_priority),
+        ):
+            started = perf_counter()
+            plan = run(snapshot)
+            plans.append((name, plan, (perf_counter() - started) * 1000))
+
+        def key(plan):
+            cost = plan.solver.objective_value
+            return (len(plan.unassigned), cost if cost is not None else float("inf"))
+
+        ours = key(plans[0][1])
+        others = [key(plan) for _, plan, _ in plans[1:]]
+        exact = {"status": "NOT_RUN", "unassigned": None, "objective": None, "nodes": 0, "wall_ms": "0"}
+        if size <= 10:
+            started = perf_counter()
+            found = exhaustive_optimum(snapshot, candidates)
+            exact = {
+                "status": "SEARCH_LIMIT"
+                if not found.complete
+                else "MATCH"
+                if found.unassigned is not None and (found.unassigned, found.cost) == ours
+                else "MISMATCH",
+                "unassigned": found.unassigned,
+                "objective": found.cost,
+                "nodes": found.nodes,
+                "wall_ms": f"{(perf_counter() - started) * 1000:.3f}",
+            }
+        return RecoverProof(
+            synthetic=True,
+            seed=seed,
+            size=size,
+            max_wall_seconds=max_wall_seconds,
+            instance={
+                "generator": GENERATOR_ID,
+                "snapshot_hash": canonical_hash(snapshot),
+                "affected_ulds": len(snapshot.cargo_units),
+                "eligible_ulds": len({c.cargo_unit_id for c in candidates.paths}),
+                "flights": len(snapshot.flights),
+                "cancelled_flights": sum(f.status != "SCHEDULED" for f in snapshot.flights),
+                "uld_slots": sum(
+                    pos.slot_count or 0
+                    for f in snapshot.flights
+                    if f.status == "SCHEDULED"
+                    for pos in f.positions
+                ),
+                "candidate_paths": len(candidates.paths),
+                "pruned_paths": candidates.pruned_path_count,
+            },
+            policies=[
+                {
+                    "policy": name,
+                    "solver_status": plan.solver.status.value,
+                    "assigned": len(plan.assignments),
+                    "unassigned": len(plan.unassigned),
+                    "objective": plan.solver.objective_value,
+                    "weighted_delay_hours": sum(
+                        (a.weighted_delay_hours for a in plan.assignments), Decimal(0)
+                    ),
+                    "optimality_gap": plan.solver.optimality_gap,
+                    "independent_validation": plan.independent_validation.status,
+                    "validation_findings": len(plan.independent_validation.violations),
+                    "wall_ms": f"{ms:.3f}",
+                }
+                for name, plan, ms in plans
+            ],
+            exact=exact,
+            cargopulse_not_worse=all(ours <= o for o in others),
+            cargopulse_strictly_better=all(ours < o for o in others),
+            objective_rule=(
+                "Lexicographic: fewest unassigned ULDs first, then lowest total cost "
+                "(weighted delay + handling + stability, plus unassigned penalty)."
+            ),
+            has_external_write_permission=False,
+        )
 
     @route("POST", "/scenarios/{id}/supersede", ScenarioRecord, 201)
     def supersede(

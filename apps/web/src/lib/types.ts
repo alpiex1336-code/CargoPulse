@@ -6,3 +6,6 @@ export type Scenario = Model<"ScenarioRecord">;
 export type Plan = Model<"PlanRecord">;
 export type Snapshot = Model<"ScenarioSnapshot">;
 export type Job = Model<"JobRecord">;
+export type RecoverProof = Model<"RecoverProof">;
+export type ProtectBatch = Model<"ProtectBatch">;
+export type ProtectCalibration = Model<"ProtectCalibration">;

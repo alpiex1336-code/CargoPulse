@@ -69,3 +69,8 @@ export async function api<T>(
   if (!response.ok) throw new ApiError(response.status, body);
   return body as T;
 }
+
+/** One stored plan (the same record the proposal page reads). Used by the solve swarm. */
+export function fetchPlan(id: string, signal?: AbortSignal) {
+  return api<Model<"PlanRecord">>(`/plans/${encodeURIComponent(id)}`, { signal });
+}

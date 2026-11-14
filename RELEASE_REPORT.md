@@ -1,9 +1,5 @@
 # CargoPulse release gate
 
-## PR integration candidate — 2026-11-14
-
-AWS region forwarding and the visual branch are integrated in this candidate. Dispatch displays unknown/error states conservatively; urgency samples handling/equipment deadlines and uses bounded replay computation. A versioned aggregate Protect sandbox is development-only, stateless and independently checked; it is not the full Protect planner. The consolidated hosted run for this exact candidate is required before integration approval. Prior image/source hashes below describe their dated checkpoints, not this new build. Public/commercial release remains BLOCKED.
-
 **Public L1 release: BLOCKED. Recover is implemented and running locally.
 The final image HIGH/CRITICAL gate now passes; public release remains unapproved.**
 
@@ -14,29 +10,7 @@ original planning package and every reference PDF page were read before
 implementation; canonical contracts and
 11 tests were frozen before exact shared-worktree delegation.
 
-## Hosted integration checkpoint — 2026-11-14, through PR #4
-
-PR #3's actual hosted job passed **319 Python and 14 browser tests**. The reviewed
-PR #4 head `90f9b0978e71d8208964def4a32625647dad0039` then passed **431 Python
-tests, zero skips, and 14 browser tests** in
-[run 43576448560](https://github.com/alpiex1336-code/CargoPulse/actions/runs/43576448560).
-All lint/types/contracts, real container/migration/database/browser, dependency
-audit/SBOM and HIGH/CRITICAL image steps succeeded. PR #4 merged as `c12f11f` with
-the same source tree. New preflight authority/TLS/secret/endpoint regressions and
-the runbook gate are included. These are hosted synthetic application tests,
-not actual IdP, cloud/ACME, customer data or qualified release acceptance.
-
-PR #5's region propagation and isolated real-SDK probes have **174 focused local
-passes**, including Compose rendering and the storage XML cases. Its final exact
-head must pass hosted CI before merge; workflow artifacts record those later
-results. See `docs/team-evidence/A/2026-11-14-pr-integration` and
-`docs/team-evidence/A/2026-11-14-region-integration`.
-
-Historical image lower-severity counts below belong to the dated retained image
-digests. They are not refreshed counts for the newly built hosted images. Hosted
-CI success does not supply finding ownership or close the remaining release gates.
-
-## Local security checkpoint — 2026-11-12/13
+## Current executed milestone
 
 On 2026-11-12 (Hong Kong), the integrated security candidate passed **263 Python
 tests**, zero failures/skips/xfails, in 87.16s with one upstream test-client
@@ -124,14 +98,12 @@ Earlier failures/incomplete attempts remain recorded and are not counted as pass
    identity, intended-environment load and isolated cloud recovery.
 5. Deliver monitoring/alerts to named on-call owners; accept retention/privacy/
    terms/licensing/legal review, release ownership and signed release decision.
-6. Keep exact-release hosted CI green and complete intended-environment deployment
-   acceptance. Hosted execution is now evidenced above; repository protection/
-   required-check enforcement and deployment acceptance remain unverified.
+6. Execute hosted CI and intended-environment deployment acceptance. Local
+   actionlint/Compose/build/tests do not establish hosted CI green.
 
 The concrete production Compose/runbook still requires approved immutable images
-and external settings, with all operational writes disabled. Its static preflight
-and rendered isolation now have synthetic local/hosted evidence; actual production
-TLS/IAM/IdP/network/service acceptance remains open. No paid service was
+and external settings, with all operational writes disabled. Only its reserved-
+placeholder configuration parsing is exercised locally. No paid service was
 created. Original red-line gates in `ops/02_RELEASE_GATES.md` are unchanged.
 L2/L3 require separate data/domain/operational authorization and are not approved.
 
@@ -141,11 +113,9 @@ Application authentication/storage/frontend source has changed since e40c676.
 `docs/evidence/runtime-source-hashes.json` binds all 31 running Python source files,
 45 web build inputs and packaging hashes to the final API/web image identities;
 contracts and optimizer/verifier algorithms remain unchanged. The authorized
-GitHub source is on `main`; a history rewrite occurred before this PR integration.
-The original starter SHA is a historical snapshot. This review preserves the
-current published ancestry; local runtime, credentials and private backups remain
-ignored by Git. Source upload alone did not prove CI; the separately verified
-hosted checkpoint above still does not approve deployment or commercial release.
+GitHub source handoff retains the existing history on `main`; local runtime,
+credentials and private backups remain ignored by Git. This source upload does
+not satisfy the pending hosted CI, deployment or release-acceptance gates.
 
 Requested second-layer gpt-6.1-sol/high settings were used for delegated work.
 Earlier third-layer numerical work used the requested setting; a later Luna

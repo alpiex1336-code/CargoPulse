@@ -1,7 +1,7 @@
 # CargoPulse API and durable worker
 
 This runtime serves synthetic Recover decision support only. Approval records an
-in-app decision; no airline connector, arbitrary URL fetcher, operational Protect execution or
+in-app decision; no airline connector, arbitrary URL fetcher, Protect execution or
 external operational write endpoint exists. A synthetic model is not aviation
 certification, a confirmed transport booking or a physical arrival promise.
 
@@ -114,7 +114,7 @@ the entire solve. All-unassigned output is not a ready recovery plan. Failed job
 retain sanitized error codes and audit records.
 
 The optimizer must be installed as `cargopulse_optimizer`; no fake fallback exists.
-Durable recovery solves run only in the worker. Process/container CPU/memory ceilings
+Large calculations run only in the worker. Process/container CPU/memory ceilings
 and kill/restart supervision must be configured by the deployment. A lease fences
 late writes but does not itself interrupt a hung numerical library.
 
@@ -173,11 +173,3 @@ root `compose.yaml`. There is no separate service-local Docker build. Production
 configuration and bootstrap/grants are documented in
 `docs/PRODUCTION_DEPLOYMENT.md`; the development Compose bootstrap is not a
 production provisioning command.
-
-## Protect sandbox boundary
-
-Development mode includes a versioned, stateless synthetic AWB-selection sandbox.
-It models aggregate mass/volume only, not ULD build-up, positions, balance, DG
-segregation or operational clearance. The sandbox API and page are unavailable
-outside development; full Protect and external airline writes remain disabled.
-Urgency with held evidence is a hypothetical replay, not current operational authority.

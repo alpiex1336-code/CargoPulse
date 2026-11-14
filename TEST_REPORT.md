@@ -1,32 +1,6 @@
 # CargoPulse verification report
 
-## PR integration verification boundary — 2026-11-14
-
-This candidate adds held-replay/full-enumeration equivalence tests (including strict equipment expiry), production sandbox denial, invalid-plan rejection, bounded analysis admission and 13 real-browser resource-boundary cases. These new cases must run together with the existing full hosted suite. Independent source review found and corrected six classes of visual/analysis issues; source review is not a substitute for the consolidated test result. Historical results below remain dated evidence.
-
-## Hosted integration checkpoint — 2026-11-14, through PR #4
-
-The actual PR #3 hosted logs show **319 Python and 14 browser passes**.
-The corrected PR #4 head `90f9b0978e71d8208964def4a32625647dad0039` passed
-**431 Python tests, zero failures/skips, and 14 Playwright tests** in
-[run 43576448560](https://github.com/alpiex1336-code/CargoPulse/actions/runs/43576448560),
-job `132391615045`. All container/migration, lint/types/generated-contract,
-dependency audit/SBOM and HIGH/CRITICAL image steps also passed. The merge
-`c12f11f` retains that tested source tree. The unchanged upstream test-client
-deprecation warning remains. Independent engineering probes found no blocking
-PR #3 regression and closed the reproduced PR #4 preflight findings; this is
-not a qualified external security assessment.
-
-The stacked PR #5 candidate, including the preflight corrections and isolated S3
-region tests, passed **174 local focused cases, zero skips**. This includes actual
-Compose rendering, real locked SDK region selection under synthetic credentials,
-blocked metadata/network attempts, the 52 preflight review regressions, 11 contract
-cases and 24 storage XML cases. No cloud request or new dependency install was
-used. The final #5 head requires its own hosted full regression before merge;
-the exact-head workflow artifacts are authoritative for subsequent results.
-See `docs/team-evidence/A/2026-11-14-region-integration`.
-
-## Local security checkpoint — 2026-11-12/13
+## Current executed checks
 
 On 2026-11-12 (Hong Kong), Python 3.12.16 ran the full integrated suite against
 three isolated PostgreSQL 18.6 databases, actual Redis and the standalone candidate
@@ -116,9 +90,8 @@ Actual minimal API/web builds, TypeScript, Ruff standard/selected security check
 contract generation and local actionlint pass. The bounded DTD-rejecting XMLParser
 has one explained S314 line annotation; no global parser rule is disabled. CI now
 builds the same hardened PostgreSQL fixture on loopback rather than the previous
-Debian image. The previously missing hosted execution is now separately evidenced
-in the 2026-11-14 checkpoint. Production Compose has static rendered preflight
-coverage with synthetic values; no production service is started.
+Debian image. Hosted CI has not run. Production Compose parses with reserved
+placeholders only; no production service is started.
 
 The local glibc-to-musl logical migration, pre-write rollback and post-write fault
 preservation are separate from the final schema0005 promotion. All main table/
@@ -161,6 +134,6 @@ and one Chrome supplement. The operator's frontend authorship is disclosed;
 their Chrome execution is not independent security review of their own code.
 
 Public L1 remains BLOCKED: real IdP, intended hosting/TLS/private storage/encryption,
-repository protection enforcement, alerts/cloud restore, legal/retention, remediation ownership
+hosted CI/alerts/cloud restore, legal/retention, accountable remediation ownership
 and final release acceptance are unverified. ASVS triage is not compliance. No
 Protect, airline feed or external operational write was enabled or performed.

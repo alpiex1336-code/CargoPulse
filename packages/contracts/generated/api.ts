@@ -113,7 +113,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Fixture */
+        /**
+         * Fixture
+         * @description Without a seed: the fixed reference disruption. With a seed: a random one.
+         */
         get: operations["fixture_api_v1_fixtures_recover_get"];
         put?: never;
         post?: never;
@@ -271,7 +274,7 @@ export interface paths {
         };
         /**
          * Urgency
-         * @description Immutable replay; held evidence is hypothetical and never feeds approval.
+         * @description `evidence=hold` is a visual what-if: evidence judged as of the snapshot.
          */
         get: operations["urgency_api_v1_scenarios__id__urgency_get"];
         put?: never;
@@ -294,6 +297,72 @@ export interface paths {
          * @description Stateless synthetic pre-cutoff load plan; no persistence, connector or write.
          */
         get: operations["protect_sandbox_api_v1_protect_sandbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analysis/protect/calibrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Protect Calibrate
+         * @description Overbooking at which the reference rule offloads 11.28% of booked AWBs.
+         *
+         *     Only the reference rule is used here, so the setting cannot favour CargoPulse.
+         */
+        get: operations["protect_calibrate_api_v1_analysis_protect_calibrate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analysis/protect/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Protect Batch
+         * @description Priority fill and CargoPulse on the same seeded flights, each plan re-checked.
+         */
+        get: operations["protect_batch_api_v1_analysis_protect_batch_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analysis/recover/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recover Proof
+         * @description Stateless check of the optimiser on one seeded random disruption.
+         *
+         *     Runs CargoPulse and both reference rules on the same instance, re-checks every
+         *     plan with the independent validator and, for small instances, compares the
+         *     MILP with an exhaustive search written separately from it.
+         */
+        get: operations["recover_proof_api_v1_analysis_recover_proof_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1209,17 +1278,92 @@ export interface components {
             quality_issues: components["schemas"]["QualityIssue"][];
         };
         /**
+         * ProtectBatch
+         * @description Both policies on the same seeded flights; every plan independently re-checked.
+         */
+        ProtectBatch: {
+            /**
+             * Synthetic
+             * @constant
+             */
+            synthetic: true;
+            /** Flights */
+            flights: number;
+            /** Shipments */
+            shipments: number;
+            /** Seed Start */
+            seed_start: number;
+            /** Demand */
+            demand: number;
+            /** Rows */
+            rows: components["schemas"]["ProtectBatchFlight"][];
+            /**
+             * Has External Write Permission
+             * @constant
+             */
+            has_external_write_permission: false;
+        };
+        /** ProtectBatchFlight */
+        ProtectBatchFlight: {
+            /** Seed */
+            seed: number;
+            /** Booked */
+            booked: number;
+            /** Booked Weight Ratio */
+            booked_weight_ratio: number;
+            /** Booked Volume Ratio */
+            booked_volume_ratio: number;
+            /** Offloaded Fill */
+            offloaded_fill: number;
+            /** Offloaded Opt */
+            offloaded_opt: number;
+            /** Priority Offloaded Fill */
+            priority_offloaded_fill: number;
+            /** Priority Offloaded Opt */
+            priority_offloaded_opt: number;
+            /** Chargeable Fill */
+            chargeable_fill: number;
+            /** Chargeable Opt */
+            chargeable_opt: number;
+            /**
+             * Opt Status
+             * @enum {string}
+             */
+            opt_status: "OPTIMAL" | "FEASIBLE" | "TIME_LIMIT" | "INFEASIBLE";
+            /** Check Fill */
+            check_fill: boolean;
+            /** Check Opt */
+            check_opt: boolean;
+        };
+        /**
+         * ProtectCalibration
+         * @description Overbooking level at which the reference rule offloads the target share of AWBs.
+         */
+        ProtectCalibration: {
+            /** Flights */
+            flights: number;
+            /** Shipments */
+            shipments: number;
+            /** Seed Start */
+            seed_start: number;
+            /** Target Offload Rate */
+            target_offload_rate: string;
+            /** Demand */
+            demand: number;
+            /** Reference Offloaded */
+            reference_offloaded: number;
+            /** Booked */
+            booked: number;
+            /** Method */
+            method: string;
+        };
+        /**
          * ProtectPlan
          * @description Synthetic, stateless Protect sandbox result. Nothing is stored or sent.
          */
         ProtectPlan: {
             /** Scope */
             scope: string;
-            /**
-             * Model Version
-             * @constant
-             */
-            model_version: "synthetic-awb-selection-v1";
             /**
              * Synthetic
              * @constant
@@ -1360,6 +1504,113 @@ export interface components {
             remediation: string;
             /** Blocking */
             blocking: boolean;
+        };
+        /**
+         * RecoverProof
+         * @description Stateless random-instance check of the Recover optimiser. Nothing is stored or sent.
+         */
+        RecoverProof: {
+            /**
+             * Synthetic
+             * @constant
+             */
+            synthetic: true;
+            /** Seed */
+            seed: number;
+            /** Size */
+            size: number;
+            /** Max Wall Seconds */
+            max_wall_seconds: number;
+            instance: components["schemas"]["RecoverProofInstance"];
+            /** Policies */
+            policies: components["schemas"]["RecoverProofPolicy"][];
+            exact: components["schemas"]["RecoverProofExact"];
+            /** Cargopulse Not Worse */
+            cargopulse_not_worse: boolean;
+            /** Cargopulse Strictly Better */
+            cargopulse_strictly_better: boolean;
+            /** Objective Rule */
+            objective_rule: string;
+            /**
+             * Has External Write Permission
+             * @constant
+             */
+            has_external_write_permission: false;
+        };
+        /**
+         * RecoverProofExact
+         * @description Exhaustive search, written separately from the MILP, for small instances only.
+         */
+        RecoverProofExact: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "MATCH" | "MISMATCH" | "SEARCH_LIMIT" | "NOT_RUN";
+            /** Unassigned */
+            unassigned: number | null;
+            /** Objective */
+            objective: string | null;
+            /** Nodes */
+            nodes: number;
+            /** Wall Ms */
+            wall_ms: string;
+        };
+        /**
+         * RecoverProofInstance
+         * @description What the seeded random disruption looked like.
+         */
+        RecoverProofInstance: {
+            /** Generator */
+            generator: string;
+            /** Snapshot Hash */
+            snapshot_hash: string;
+            /** Affected Ulds */
+            affected_ulds: number;
+            /** Eligible Ulds */
+            eligible_ulds: number;
+            /** Flights */
+            flights: number;
+            /** Cancelled Flights */
+            cancelled_flights: number;
+            /** Uld Slots */
+            uld_slots: number;
+            /** Candidate Paths */
+            candidate_paths: number;
+            /** Pruned Paths */
+            pruned_paths: number;
+        };
+        /**
+         * RecoverProofPolicy
+         * @description One policy's plan on the same instance, re-checked by the independent validator.
+         */
+        RecoverProofPolicy: {
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy: "CARGOPULSE" | "EARLIEST_FEASIBLE" | "PRIORITY_FIRST";
+            /** Solver Status */
+            solver_status: string;
+            /** Assigned */
+            assigned: number;
+            /** Unassigned */
+            unassigned: number;
+            /** Objective */
+            objective: string | null;
+            /** Weighted Delay Hours */
+            weighted_delay_hours: string;
+            /** Optimality Gap */
+            optimality_gap: string | null;
+            /**
+             * Independent Validation
+             * @enum {string}
+             */
+            independent_validation: "PASS" | "FAIL";
+            /** Validation Findings */
+            validation_findings: number;
+            /** Wall Ms */
+            wall_ms: string;
         };
         /**
          * Role
@@ -2278,7 +2529,10 @@ export interface operations {
     };
     fixture_api_v1_fixtures_recover_get: {
         parameters: {
-            query?: never;
+            query?: {
+                seed?: number | null;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3251,6 +3505,295 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProtectPlan"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    protect_calibrate_api_v1_analysis_protect_calibrate_get: {
+        parameters: {
+            query?: {
+                flights?: number;
+                shipments?: number;
+                seed_start?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectCalibration"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    protect_batch_api_v1_analysis_protect_batch_get: {
+        parameters: {
+            query: {
+                demand: number;
+                flights?: number;
+                shipments?: number;
+                seed_start?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectBatch"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    recover_proof_api_v1_analysis_recover_proof_get: {
+        parameters: {
+            query: {
+                seed: number;
+                size?: number;
+                max_wall_seconds?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoverProof"];
                 };
             };
             /** @description Bad Request */

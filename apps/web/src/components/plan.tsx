@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@/lib/api";
 import type { Model, Plan, Principal, Scenario } from "@/lib/types";
 import { useLocale } from "./locale";
 import { FlightTimeline, PolicyComparison } from "./charts";
 import { Metrics } from "./metrics";
 import { ReportExport } from "./report-export";
+import { Counter, Verdict } from "./fx/receipt-verdict";
+import { DecisionAwb, type ReceiptView } from "./fx/receipt-awb";
 import {
   Badge,
   Empty,
@@ -20,6 +22,11 @@ import {
   Time,
   useResource,
 } from "./ui";
+const DECIDED: Partial<Record<Plan["state"], Model<"DecisionRequest">["action"]>> = {
+  APPROVED: "APPROVE_IN_APP",
+  REJECTED: "REJECT",
+  ESCALATED: "ESCALATE",
+};
 export function PlanReview({ id }: { id: string }) {
   const { t } = useLocale();
   const resource = useResource<Plan>(`/plans/${encodeURIComponent(id)}`);
@@ -39,8 +46,18 @@ export function PlanReview({ id }: { id: string }) {
   const [receipt, setReceipt] = useState<Model<"DecisionReceipt">>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const record = resource.data;
-  if (resource.loading) return <Loading />;
+  // Keep showing the last record while it reloads, so a decision's receipt is not
+  // torn down and replayed by the refresh that follows it.
+  const lastRecord = useRef<Plan | undefined>(undefined);
+  if (resource.data) lastRecord.current = resource.data;
+  const record = resource.data ?? (resource.loading ? lastRecord.current : undefined);
+  const decidedAction = record ? DECIDED[record.state] : undefined;
+  const canAudit = me.data?.roles.some((r) => ["auditor", "manager"].includes(r));
+  // No GET exists for an earlier receipt; the audit trail holds its recorder and time.
+  const audit = useResource<Model<"AuditPage">>(
+    decidedAction && !receipt && canAudit ? "/audit?limit=100" : null,
+  );
+  if (!record && resource.loading) return <Loading />;
   if (!record)
     return (
       <>
@@ -64,6 +81,35 @@ export function PlanReview({ id }: { id: string }) {
   const flights = new Map(
     scenario.data?.snapshot.flights.map((f) => [f.id, f]) || [],
   );
+  const auditEntry = audit.data?.items.find(
+    (e) => e.action === `plans.${record.id}.decisions` && e.outcome === "SUCCESS",
+  );
+  const receiptView: ReceiptView | null = receipt
+    ? {
+        action: receipt.action,
+        id: receipt.id,
+        actor: receipt.actor,
+        recorded_at: receipt.recorded_at,
+        reason_code: receipt.reason_code,
+        plan_id: receipt.plan_id,
+        plan_hash: receipt.plan_hash,
+        snapshot_hash: receipt.snapshot_hash,
+        source: "session",
+        raw: receipt,
+      }
+    : decidedAction && !me.loading && !(canAudit && !audit.data && !audit.error)
+      ? {
+          action: decidedAction,
+          id: auditEntry?.resource_id ?? null,
+          actor: auditEntry?.actor ?? null,
+          recorded_at: auditEntry?.occurred_at ?? null,
+          reason_code: null,
+          plan_id: record.id,
+          plan_hash: record.plan_hash,
+          snapshot_hash: plan.snapshot_hash,
+          source: auditEntry ? "audit" : "record",
+        }
+      : null;
   async function decide(e: React.FormEvent) {
     e.preventDefault();
     if (!record) return;
@@ -113,6 +159,55 @@ export function PlanReview({ id }: { id: string }) {
           </div>
         }
       />
+      <Verdict
+        record={record}
+        alternatives={alternatives.data?.items || []}
+        loadingAlternatives={alternatives.loading}
+      >
+        <div className="summary-grid">
+          <div>
+            <span>{t("Solver outcome", "求解結果")}</span>
+            <strong className="status-value">
+              {optimal
+                ? "OPTIMAL"
+                : plan.solver.status === "OPTIMAL"
+                  ? "NEEDS VERIFICATION"
+                  : plan.solver.status.replaceAll("_", " ")}
+            </strong>
+            <small>
+              {plan.solver.engine} {plan.solver.version}
+            </small>
+          </div>
+          <div>
+            <span>{t("Proposed / unassigned", "建議分配 / 未分配")}</span>
+            <strong>
+              {plan.assignments.length}
+              <small> / {plan.unassigned.length} ULDs</small>
+            </strong>
+          </div>
+          <div>
+            <span>{t("Measured solve time", "實測求解時間")}</span>
+            <strong>
+              <Counter value={Number(plan.solver.wall_time_ms) / 1000} decimals={2} delay={200} />
+              <small> s</small>
+            </strong>
+            <small>
+              {t("Budget", "上限")}: {plan.solver.time_limit_seconds} s
+            </small>
+          </div>
+          <div>
+            <span>{t("Optimality gap", "最優性差距")}</span>
+            <strong>
+              {plan.solver.optimality_gap === null
+                ? "—"
+                : `${(Number(plan.solver.optimality_gap) * 100).toLocaleString(undefined, { maximumFractionDigits: 3 })}%`}
+            </strong>
+            <small>
+              {t("Bound", "界限")}: {plan.solver.best_bound ?? "—"}
+            </small>
+          </div>
+        </div>
+      </Verdict>
       <div className={`notice ${pass ? "success" : "danger"}`}>
         <strong>
           {pass
@@ -140,49 +235,7 @@ export function PlanReview({ id }: { id: string }) {
           </ul>
         </div>
       ) : null}
-      <div className="summary-grid">
-        <div>
-          <span>{t("Solver outcome", "求解結果")}</span>
-          <strong className="status-value">
-            {optimal
-              ? "OPTIMAL"
-              : plan.solver.status === "OPTIMAL"
-                ? "NEEDS VERIFICATION"
-                : plan.solver.status.replaceAll("_", " ")}
-          </strong>
-          <small>
-            {plan.solver.engine} {plan.solver.version}
-          </small>
-        </div>
-        <div>
-          <span>{t("Proposed / unassigned", "建議分配 / 未分配")}</span>
-          <strong>
-            {plan.assignments.length}
-            <small> / {plan.unassigned.length} ULDs</small>
-          </strong>
-        </div>
-        <div>
-          <span>{t("Measured solve time", "實測求解時間")}</span>
-          <strong>
-            {(Number(plan.solver.wall_time_ms) / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-            <small> s</small>
-          </strong>
-          <small>
-            {t("Budget", "上限")}: {plan.solver.time_limit_seconds} s
-          </small>
-        </div>
-        <div>
-          <span>{t("Optimality gap", "最優性差距")}</span>
-          <strong>
-            {plan.solver.optimality_gap === null
-              ? "—"
-              : `${(Number(plan.solver.optimality_gap) * 100).toLocaleString(undefined, { maximumFractionDigits: 3 })}%`}
-          </strong>
-          <small>
-            {t("Bound", "界限")}: {plan.solver.best_bound ?? "—"}
-          </small>
-        </div>
-      </div>
+      {receiptView ? <DecisionAwb view={receiptView} validation={plan.independent_validation} /> : null}
       <Section title={t("CargoPulse vs simple rules on the same snapshot", "相同快照下 CargoPulse 對比簡單規則")}>
         {alternatives.loading ? (
           <Loading />
@@ -364,7 +417,7 @@ export function PlanReview({ id }: { id: string }) {
             />
           </Section>
         </div>
-        <aside className="decision-rail" id="human-decision">
+        <aside className="decision-rail dr-glass" id="human-decision">
           <p className="eyebrow">{t("HUMAN DECISION", "人員決策")}</p>
           <h2>{t("Review & record", "檢視並記錄")}</h2>
           <p>
@@ -392,19 +445,23 @@ export function PlanReview({ id }: { id: string }) {
             </dd>
           </dl>
           {receipt ? (
-            <div role="status" className="notice success">
-              <h3>{t("Immutable decision receipt", "不可變更的決策收據")}</h3>
-              <Badge value={receipt.action} />
-              <p>{receipt.actor}</p>
+            <div className="notice success dr-recorded">
+              <strong>{t("Decision recorded", "決策已記錄")}</strong>
               <p>
-                <Time value={receipt.recorded_at} />
+                {t(
+                  "Your receipt is filed at the top of this proposal.",
+                  "你的收據已列於此建議方案頂部。",
+                )}
               </p>
-              <code>{receipt.id}</code>
-              <p>{t("External write performed: NO", "已執行外部寫入：否")}</p>
-              <JsonDetails
-                value={receipt}
-                label={t("Full receipt", "完整收據")}
-              />
+              <button
+                type="button"
+                className="button wide"
+                onClick={() =>
+                  document.querySelector(".receipt-stage")?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+              >
+                {t("View receipt", "檢視收據")}
+              </button>
             </div>
           ) : (
             <form onSubmit={decide}>
@@ -432,7 +489,7 @@ export function PlanReview({ id }: { id: string }) {
                   required
                   value={reason}
                   maxLength={100}
-                  pattern="[A-Za-z0-9_.:-]+"
+                  pattern="[A-Za-z0-9_.:\-]+"
                   onChange={(e) => setReason(e.target.value)}
                 />
               </label>
@@ -479,7 +536,7 @@ export function PlanReview({ id }: { id: string }) {
                 />
               </label>
               <button
-                className="button primary wide"
+                className="button primary wide btn-gold-sheen"
                 disabled={
                   busy ||
                   !canDecide ||

@@ -639,7 +639,6 @@ class ProtectPlan(Contract):
     """Synthetic, stateless Protect sandbox result. Nothing is stored or sent."""
 
     scope: str
-    model_version: Literal["synthetic-awb-selection-v1"]
     synthetic: Literal[True]
     seed: int
     flight_number: Identifier
@@ -648,6 +647,102 @@ class ProtectPlan(Contract):
     volumetric_kg_per_m3: int
     shipments: list[ProtectShipment]
     results: list[ProtectPolicyResult]
+    has_external_write_permission: Literal[False]
+
+
+class ProtectCalibration(Contract):
+    """Overbooking level at which the reference rule offloads the target share of AWBs."""
+
+    flights: int = Field(ge=1)
+    shipments: int = Field(ge=1)
+    seed_start: int = Field(ge=1)
+    target_offload_rate: Number
+    demand: float = Field(ge=1, le=2)
+    reference_offloaded: int = Field(ge=0)
+    booked: int = Field(ge=1)
+    method: str
+
+
+class ProtectBatchFlight(Contract):
+    seed: int
+    booked: int = Field(ge=1)
+    booked_weight_ratio: float = Field(ge=0)
+    booked_volume_ratio: float = Field(ge=0)
+    offloaded_fill: int = Field(ge=0)
+    offloaded_opt: int = Field(ge=0)
+    priority_offloaded_fill: int = Field(ge=0)
+    priority_offloaded_opt: int = Field(ge=0)
+    chargeable_fill: int = Field(ge=0)
+    chargeable_opt: int = Field(ge=0)
+    opt_status: Literal["OPTIMAL", "FEASIBLE", "TIME_LIMIT", "INFEASIBLE"]
+    check_fill: bool
+    check_opt: bool
+
+
+class ProtectBatch(Contract):
+    """Both policies on the same seeded flights; every plan independently re-checked."""
+
+    synthetic: Literal[True]
+    flights: int = Field(ge=1)
+    shipments: int = Field(ge=1)
+    seed_start: int = Field(ge=1)
+    demand: float = Field(ge=1, le=2)
+    rows: list[ProtectBatchFlight]
+    has_external_write_permission: Literal[False]
+
+
+class RecoverProofInstance(Contract):
+    """What the seeded random disruption looked like."""
+
+    generator: Identifier
+    snapshot_hash: Identifier
+    affected_ulds: int = Field(ge=0)
+    eligible_ulds: int = Field(ge=0)
+    flights: int = Field(ge=0)
+    cancelled_flights: int = Field(ge=0)
+    uld_slots: int = Field(ge=0)
+    candidate_paths: int = Field(ge=0)
+    pruned_paths: int = Field(ge=0)
+
+
+class RecoverProofPolicy(Contract):
+    """One policy's plan on the same instance, re-checked by the independent validator."""
+
+    policy: Literal["CARGOPULSE", "EARLIEST_FEASIBLE", "PRIORITY_FIRST"]
+    solver_status: Identifier
+    assigned: int = Field(ge=0)
+    unassigned: int = Field(ge=0)
+    objective: Number | None
+    weighted_delay_hours: Number
+    optimality_gap: Number | None
+    independent_validation: Literal["PASS", "FAIL"]
+    validation_findings: int = Field(ge=0)
+    wall_ms: Number
+
+
+class RecoverProofExact(Contract):
+    """Exhaustive search, written separately from the MILP, for small instances only."""
+
+    status: Literal["MATCH", "MISMATCH", "SEARCH_LIMIT", "NOT_RUN"]
+    unassigned: int | None
+    objective: Number | None
+    nodes: int = Field(ge=0)
+    wall_ms: Number
+
+
+class RecoverProof(Contract):
+    """Stateless random-instance check of the Recover optimiser. Nothing is stored or sent."""
+
+    synthetic: Literal[True]
+    seed: int
+    size: int
+    max_wall_seconds: int
+    instance: RecoverProofInstance
+    policies: list[RecoverProofPolicy]
+    exact: RecoverProofExact
+    cargopulse_not_worse: bool
+    cargopulse_strictly_better: bool
+    objective_rule: str
     has_external_write_permission: Literal[False]
 
 

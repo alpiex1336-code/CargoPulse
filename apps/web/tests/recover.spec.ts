@@ -35,6 +35,9 @@ test("real service: import, solve, review and record an in-app decision", async 
   ).toBeVisible();
   await checkAccessibility(page);
   await capture(page, "recover-operations-1440");
+  await expect(page.getByRole("button", { name: "Start demo scenario" })).toBeEnabled();
+  // This test walks the manual import steps, which sit in a collapsed section.
+  await page.getByText("Import your own data (manual steps)", { exact: true }).click();
   await page.getByRole("button", { name: "Load synthetic fixture" }).click();
   await expect(page.getByLabel("Source snapshot JSON")).not.toHaveValue("");
   await page
@@ -153,8 +156,10 @@ test("real service: authenticated workspace fits supported viewports", async ({ 
   await page.getByLabel("Evaluation role").selectOption("manager");
   await page.getByRole("button", { name: "Enter evaluation workspace" }).click();
   await expect(page.getByRole("heading", { name: "Recovery desk", exact: true })).toBeVisible();
+  await page.getByText("Import your own data (manual steps)", { exact: true }).click();
   for (const [width, height] of [[1280, 800], [1920, 1080], [768, 1024]]) {
     await page.setViewportSize({ width, height });
+    await expect(page.getByRole("button", { name: "Start demo scenario" })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Create scenario/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await checkAccessibility(page);
@@ -169,13 +174,16 @@ test("real service: keyboard skip link, focus order and text filter are usable",
   await page.getByRole("button", { name: "Enter evaluation workspace" }).click();
   await expect(page.getByRole("heading", { name: "Recovery desk", exact: true })).toBeVisible();
   await page.goto("/operations");
-  await expect(page.getByRole("button", { name: "Load synthetic fixture" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Start demo scenario" })).toBeEnabled();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Refresh queue" })).toBeFocused();
+  // The start card: data choice, seed, new seed, size, then the start button.
+  for (let stop = 0; stop < 6; stop++) await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Start demo scenario" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Search loaded incidents")).toBeFocused();
   await page.keyboard.type("keyboard-filter-no-matching-event");

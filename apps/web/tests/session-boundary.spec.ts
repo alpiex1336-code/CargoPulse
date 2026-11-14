@@ -8,11 +8,15 @@ async function signIn(page: Page) {
   await page.getByLabel("Evaluation role").selectOption("manager");
   await page.getByRole("button", { name: "Enter evaluation workspace" }).click();
   await expect(privateConsole(page)).toBeVisible();
+  // The manual import steps sit in a collapsed section below the one-click demo start.
+  await page.getByText("Import your own data (manual steps)", { exact: true }).click();
   await expect(page.getByLabel("Source snapshot JSON")).toBeVisible();
 }
 
 async function draft(page: Page) {
   const field = page.getByLabel("Source snapshot JSON");
+  // A tab opened directly on the desk starts with the manual section collapsed.
+  if (!(await field.isVisible())) await page.getByText("Import your own data (manual steps)", { exact: true }).click();
   await field.fill("private-unsaved-draft");
   const element = await field.elementHandle();
   if (!element) throw new Error("Expected private draft textarea");
