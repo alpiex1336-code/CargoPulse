@@ -114,6 +114,8 @@ def test_repository_env_template_is_rejected_not_deployable():
         ("REDIS_URL", "rediss://:x@cache.private.preflight-fixture.net/0?ssl_cert_reqs=none", "P-REDIS-TLS"),
         ("REDIS_URL", "rediss://:x@localhost:6380/0", "P-REDIS-HOST"),
         ("OBJECT_STORE_BUCKET", "", "P-REQUIRED"),
+        ("AWS_REGION", "Asia Pacific (Hong Kong)", "P-REGION"),
+        ("AWS_DEFAULT_REGION", "us-east-1", "P-REGION"),
     ],
 )
 def test_each_unsafe_value_fails_closed(key, value, rule):
@@ -186,7 +188,8 @@ def rendered_fixture():
     runtime_env = {"APP_ENV": "production", "ENABLE_DEVELOPMENT_AUTH": "false",
                    "AUTO_CREATE_SCHEMA": "false", "ENABLE_EXTERNAL_WRITE": "false",
                    "ENABLE_LIVE_CONNECTORS": "false", "ENABLE_PROTECT": "false",
-                   "DATABASE_URL": env["DATABASE_URL"]}
+                   "DATABASE_URL": env["DATABASE_URL"], "AWS_REGION": env["AWS_REGION"],
+                   "AWS_DEFAULT_REGION": env["AWS_REGION"]}
     hardened = {"cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"],
                 "read_only": True}
     services = {name: {**copy.deepcopy(hardened), "image": env["API_IMAGE"],
@@ -226,6 +229,11 @@ def test_compose_rules_accept_the_hardened_shape():
         (lambda s: s["worker"]["environment"].update(APP_ENV="development"), ("C-ENV", "worker")),
         (lambda s: s["worker"].update(image="caddy:latest"), ("C-IMAGE", "worker")),
         (lambda s: s["migrate"].pop("profiles"), ("C-ADMIN-SCOPE", "migrate")),
+        (lambda s: s["worker"]["environment"].pop("AWS_DEFAULT_REGION"), ("C-REGION", "worker")),
+        (lambda s: s["api"]["environment"].update(AWS_DEFAULT_REGION="us-east-1"),
+         ("C-REGION", "api")),
+        (lambda s: s["migrate"]["environment"].update(AWS_REGION="eu-west-1"),
+         ("C-REGION", "migrate")),
         (lambda s: s.update(debug={"image": "busybox"}), ("C-SERVICES", "compose")),
     ],
 )
@@ -306,3 +314,63 @@ def test_rendering_failure_does_not_echo_inputs(tmp_path):
     assert report["status"] == "FAIL"
     assert report["compose_structure_checked"] is False
     assert all(secret not in json.dumps(report) for secret in CANARIES)
+
+
+def test_region_rules_accept_equal_or_derived_values():
+    assert preflight.check_environment(valid_env(AWS_DEFAULT_REGION="ap-east-1")) == []
+    for region in ("us-gov-west-1", "us-isob-east-1", "eusc-de-east-1", "ap-southeast-5"):
+        env = valid_env(AWS_REGION=region)
+        assert ("P-REGION", "AWS_REGION") not in rules(preflight.check_environment(env))
+
+
+def s3_client_region(monkeypatch, tmp_path, workload_env):
+    """Region chosen by the API's real PrivateObjects client under a workload environment.
+
+    Client construction is local: no request, credential lookup or network access occurs.
+    """
+    from cargopulse_api.config import Settings
+    from cargopulse_api.storage import PrivateObjects
+
+    for key in ("AWS_REGION", "AWS_DEFAULT_REGION", "AWS_PROFILE", "AWS_ENDPOINT_URL"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "absent-config"))
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "absent-credentials"))
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+    for key in ("AWS_REGION", "AWS_DEFAULT_REGION"):
+        if workload_env.get(key):
+            monkeypatch.setenv(key, workload_env[key])
+    settings = Settings(object_bucket="cargopulse-recover-private", object_endpoint="")
+    return PrivateObjects(settings).s3.meta.region_name
+
+
+def test_sdk_ignores_aws_region_alone(monkeypatch, tmp_path):
+    # Root cause, observed with the locked boto3/botocore: AWS_REGION alone is not read.
+    assert s3_client_region(monkeypatch, tmp_path, {"AWS_REGION": "ap-east-1"}) == "us-east-1"
+    assert s3_client_region(monkeypatch, tmp_path, {"AWS_DEFAULT_REGION": "ap-east-1"}) == (
+        "ap-east-1"
+    )
+
+
+@docker
+def test_rendered_sdk_workloads_resolve_the_approved_region(monkeypatch, tmp_path):
+    env = valid_env(DATABASE_ADMIN_URL=ADMIN)
+    rendered = preflight.render_compose(TEMPLATE, env)["services"]
+    for name in ("api", "worker", "migrate"):
+        workload = rendered[name]["environment"]
+        assert s3_client_region(monkeypatch, tmp_path, workload) == env["AWS_REGION"], name
+
+
+@docker
+def test_template_without_region_forwarding_is_rejected(monkeypatch, tmp_path):
+    text = TEMPLATE.read_text()
+    start = text.index("    # The pinned boto3/botocore resolve")
+    end = text.index("    OTEL_EXPORTER_OTLP_ENDPOINT")
+    previous = tmp_path / "compose.production.yaml"
+    previous.write_text(text[:start] + text[end:])
+    rendered = preflight.render_compose(previous, valid_env())["services"]
+    # The pre-change template silently sends S3 traffic to the SDK default region ...
+    assert s3_client_region(monkeypatch, tmp_path, rendered["api"]["environment"]) == "us-east-1"
+    # ... and the preflight blocks it for every SDK workload.
+    report = preflight.run(valid_env(), previous, maintenance=False, render=True)
+    found = {(f["rule"], f["subject"]) for f in report["findings"]}
+    assert {("C-REGION", "api"), ("C-REGION", "worker"), ("C-REGION", "migrate")} <= found

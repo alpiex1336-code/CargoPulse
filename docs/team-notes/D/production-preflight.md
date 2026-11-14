@@ -47,13 +47,17 @@ Environment (`P-*`):
 | P-ADMIN-SCOPE | Owner URL only with `--maintenance`; distinct role; same database |
 | P-IMAGE-DIGEST / P-IMAGE-SOURCE | `name[:tag]@sha256:<64 hex>`; no `cargopulse-local-*` or localhost registry; API ≠ web |
 | P-TENANT / P-LIMIT | Tenant is a UUID; pending-job limit 1..128 |
+| P-REGION | `AWS_REGION` is a region code; a supplied `AWS_DEFAULT_REGION` must equal it (compose derives it) |
 
 Rendered compose (`C-*`): the exact service set; every service drops ALL
 capabilities, sets `no-new-privileges` and has a read-only root filesystem; only
 `edge` may add `NET_BIND_SERVICE` and publish ports, and only 80/443 (tcp, 443/udp);
 no privileged/host namespaces or runtime socket mounts; images equal the validated
 digests; development auth false; runtime flags false; `migrate` stays in the
-`maintenance` profile; the owner credential never appears outside `migrate`.
+`maintenance` profile; the owner credential never appears outside `migrate`;
+api/worker/migrate carry `AWS_REGION` **and** `AWS_DEFAULT_REGION` equal to the approved
+region (`C-REGION`). The pinned boto3/botocore 1.43.127 read only `AWS_DEFAULT_REGION`,
+so `AWS_REGION` alone makes the S3 client fall back to `us-east-1` without any error.
 
 ## What PASS does not mean
 

@@ -59,6 +59,7 @@ KNOWN = REQUIRED + (
     "OIDC_CLIENT_SECRET",
     "OBJECT_STORE_ENDPOINT",
     "MAX_PENDING_JOBS_PER_TENANT",
+    "AWS_DEFAULT_REGION",
     "DATABASE_ADMIN_URL",
     "ENABLE_DEVELOPMENT_AUTH",
     "ENABLE_EXTERNAL_WRITE",
@@ -81,6 +82,7 @@ DIGEST_REF = re.compile(
     r"^(?P<repo>[a-z0-9]+(?:[._-][a-z0-9]+)*(?::[0-9]{1,5})?(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*)"
     r"(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?@sha256:[0-9a-f]{64}$"
 )
+AWS_REGION_NAME = re.compile(r"^[a-z]{2,4}(-[a-z]+){1,3}-[0-9]{1,2}$")
 HOSTNAME = re.compile(r"^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 
 
@@ -197,6 +199,12 @@ def check_environment(values: dict[str, str], maintenance: bool = False) -> list
         and 1 <= int(get["MAX_PENDING_JOBS_PER_TENANT"]) <= 128
     ):
         out.append(Finding("P-LIMIT", "MAX_PENDING_JOBS_PER_TENANT", "must be 1..128"))
+    # The pinned SDK resolves the client region from AWS_DEFAULT_REGION only; compose derives
+    # it from AWS_REGION. A second, different value would silently split the configuration.
+    if get["AWS_REGION"] and not AWS_REGION_NAME.match(get["AWS_REGION"]):
+        out.append(Finding("P-REGION", "AWS_REGION", "must be an AWS region code"))
+    if get["AWS_DEFAULT_REGION"] and get["AWS_DEFAULT_REGION"] != get["AWS_REGION"]:
+        out.append(Finding("P-REGION", "AWS_DEFAULT_REGION", "must equal AWS_REGION or be unset"))
 
     if get["REDIS_URL"]:
         parts = urlsplit(get["REDIS_URL"])
@@ -309,6 +317,12 @@ def check_compose(rendered: dict, values: dict[str, str]) -> list[Finding]:
             for flag in MUST_BE_FALSE:
                 if env.get(flag) != "false":
                     out.append(Finding("C-FLAG", name, f"{flag} must be false"))
+            region = (values.get("AWS_REGION") or "").strip()
+            if env.get("AWS_REGION") != region or env.get("AWS_DEFAULT_REGION") != region:
+                out.append(
+                    Finding("C-REGION", name, "AWS_REGION and AWS_DEFAULT_REGION must both "
+                            "equal the approved region (the SDK reads AWS_DEFAULT_REGION)")
+                )
         if admin and name != "migrate" and admin in {str(v) for v in env.values()}:
             out.append(Finding("C-ADMIN-SCOPE", name, "owner credential leaked outside migrate"))
     edge_ports = {(p.get("target"), str(p.get("published")), p.get("protocol"))
