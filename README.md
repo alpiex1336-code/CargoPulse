@@ -45,6 +45,12 @@ Detailed instructions: [running and verification](docs/RUNNING.md),
 
 ## Repository
 
+Source: [alpiex1336-code/CargoPulse](https://github.com/alpiex1336-code/CargoPulse),
+default branch `main`. The user-authorized source upload was completed on
+2026-11-14 with the existing commit history retained. Local configuration,
+database volumes, backups and development environments remain excluded by Git.
+Application deployment and public L1 release acceptance remain separate gates.
+
 - `apps/web`: authenticated bilingual operator workspace and same-origin API proxy.
 - `services/api`: tenant/role controls, ingestion, immutable history, policies,
   audited decisions, private object adapter and durable queue/outbox.
@@ -80,5 +86,5 @@ Image scans deliberately fail the release gate on unresolved HIGH/CRITICAL findi
 The current exact-image gate passes; this policy remains enabled. Existing Debian
 PostgreSQL data must be logically migrated to a new Alpine volume before using
 the new runtime; see [the migration notes](docs/RUNNING.md#runtime-upgrades).
-No deployment, remote Git push, airline access or operational write is authorised
-or performed by this local setup.
+The local setup does not deploy the application or authorize airline access or
+operational writes. Source sharing uses the repository above.
