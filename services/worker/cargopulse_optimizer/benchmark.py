@@ -78,6 +78,15 @@ def run(output, sizes, seeds, profiles, max_wall_seconds):
     source_hashes["independent_validator"] = sha256(
         Path(independent_validator.__file__).read_bytes()
     ).hexdigest()
+    import cargopulse_contracts.models as contract_models
+    import cargopulse_validation.metrics as independent_metrics
+
+    source_hashes["independent_metrics"] = sha256(
+        Path(independent_metrics.__file__).read_bytes()
+    ).hexdigest()
+    source_hashes["contract_models"] = sha256(
+        Path(contract_models.__file__).read_bytes()
+    ).hexdigest()
     source_hashes["domain_generator"] = sha256(
         Path(
             __import__("packages.domain_fixtures.generator", fromlist=["make_snapshot"]).__file__
@@ -131,9 +140,15 @@ def run(output, sizes, seeds, profiles, max_wall_seconds):
                         "weighted_delay_hours": str(
                             sum((a.weighted_delay_hours for a in plan.assignments), Decimal(0))
                         ),
-                        "objective": str(plan.solver.objective_value),
-                        "best_bound": str(plan.solver.best_bound),
-                        "gap": str(plan.solver.optimality_gap),
+                        "objective": str(plan.solver.objective_value)
+                        if plan.solver.objective_value is not None
+                        else None,
+                        "best_bound": str(plan.solver.best_bound)
+                        if plan.solver.best_bound is not None
+                        else None,
+                        "gap": str(plan.solver.optimality_gap)
+                        if plan.solver.optimality_gap is not None
+                        else None,
                         "assigned": len(plan.assignments),
                         "unassigned": len(plan.unassigned),
                         "recoverable_uld_denominator": eligible,

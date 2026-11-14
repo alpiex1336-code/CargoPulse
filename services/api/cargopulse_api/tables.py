@@ -119,6 +119,7 @@ class JobRow(Scoped, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     plan_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    trace_context: Mapped[dict | None] = mapped_column(Payload, nullable=True)
 
 
 class PlanRow(Scoped, Base):

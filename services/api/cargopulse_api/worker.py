@@ -3,15 +3,17 @@
 import logging
 import os
 import time
+from contextlib import nullcontext
 from datetime import timedelta
 from uuid import uuid4
 
 from cargopulse_contracts import ScenarioSnapshot, SolutionPlan, canonical_hash
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 
 from . import domain as d
 from .config import Settings
 from .db import aware, configure, lock_tenant, scope, utcnow
+from .observability import Telemetry, annotate, configure_logging, extract_trace_context
 from .security import AppError, audit
 from .tables import JobRow, OutboxRow, PlanRow, ScenarioRow, SnapshotRow, Tenant
 
@@ -104,12 +106,32 @@ def claim_job(factory, owner):
     return None
 
 
-def process_one(factory, owner=None):
+def process_one(factory, owner=None, telemetry=None):
     owner = owner or str(uuid4())
     claimed = claim_job(factory, owner)
     if not claimed:
         return False
     tenant, job_id = claimed
+    telemetry = telemetry or factory.kw.get("info", {}).get("telemetry")
+    if telemetry is None:
+        return _execute_claimed(factory, owner, tenant, job_id, None)
+    with factory() as db:
+        scope(db, tenant)
+        job = d.get(db, JobRow, job_id, tenant)
+        parent = extract_trace_context(job.trace_context)
+        attributes = {
+            "job.id": job.id,
+            "scenario.id": job.scenario_id,
+            "job.attempt": job.attempt,
+            "snapshot.hash": job.snapshot_hash,
+            "policy.hash": job.policy_hash,
+        }
+        telemetry.queue_wait.record(max(0, (utcnow() - aware(job.created_at)).total_seconds()))
+    with telemetry.operation("job.process", context=parent, attributes=attributes):
+        return _execute_claimed(factory, owner, tenant, job_id, telemetry)
+
+
+def _execute_claimed(factory, owner, tenant, job_id, telemetry):
     try:
         with factory() as db:
             scope(db, tenant)
@@ -130,38 +152,55 @@ def process_one(factory, owner=None):
                 )
             max_seconds, compare = job.max_wall_seconds, job.compare_baselines
         optimizer = d.solver()
-        results = [
-            (
-                "optimized",
-                SolutionPlan.model_validate(
-                    optimizer.run_solver(snapshot, max_wall_seconds=max_seconds)
-                ),
-            )
-        ]
-        if compare:
-            results += [
+        with telemetry.operation("solve") if telemetry else nullcontext():
+            results = [
                 (
-                    "earliest",
-                    SolutionPlan.model_validate(optimizer.run_baseline_earliest(snapshot)),
-                ),
-                (
-                    "priority",
-                    SolutionPlan.model_validate(optimizer.run_baseline_priority(snapshot)),
-                ),
+                    "optimized",
+                    SolutionPlan.model_validate(
+                        optimizer.run_solver(snapshot, max_wall_seconds=max_seconds)
+                    ),
+                )
             ]
+            if compare:
+                results += [
+                    (
+                        "earliest",
+                        SolutionPlan.model_validate(optimizer.run_baseline_earliest(snapshot)),
+                    ),
+                    (
+                        "priority",
+                        SolutionPlan.model_validate(optimizer.run_baseline_priority(snapshot)),
+                    ),
+                ]
+            annotate(
+                **{
+                    "cargo.count": len(snapshot.cargo_units),
+                    "assignment.count": len(results[0][1].assignments),
+                    "engine.version": results[0][1].solver.version,
+                    "solver.status": results[0][1].solver.status,
+                }
+            )
         with factory.begin() as db:
             scope(db, tenant)
             lock_tenant(db, tenant)
             job = d.get(db, JobRow, job_id, tenant, True)
             if job.lease_owner != owner or job.status not in ("RUNNING", "VALIDATING"):
+                annotate(outcome="abandoned")
                 return True  # A reclaimed or terminal job can never be overwritten by this worker.
             if aware(job.lease_until) <= utcnow():
+                annotate(outcome="abandoned")
                 return True
             job.status, job.progress = "VALIDATING", 80
-        checked = []
-        for name, plan in results:
-            result = d.validate(snapshot, plan, utcnow())
-            checked.append((name, plan.model_copy(update={"independent_validation": result})))
+        with telemetry.operation("independent_validate") if telemetry else nullcontext():
+            checked = []
+            for name, plan in results:
+                result = d.validate(snapshot, plan, utcnow())
+                checked.append((name, plan.model_copy(update={"independent_validation": result})))
+            annotate(
+                outcome="quarantined"
+                if any(plan.independent_validation.status != "PASS" for _, plan in checked)
+                else "success"
+            )
         with factory.begin() as db:
             scope(db, tenant)
             lock_tenant(db, tenant)
@@ -172,6 +211,7 @@ def process_one(factory, owner=None):
                 or job.status != "VALIDATING"
                 or aware(job.lease_until) <= utcnow()
             ):
+                annotate(outcome="abandoned")
                 return True
             # Any invalid output quarantines the entire solve, including alternatives.
             invalid = any(plan.independent_validation.status != "PASS" for _, plan in checked)
@@ -223,6 +263,7 @@ def process_one(factory, owner=None):
                     )
                     else "NO_FEASIBLE_PLAN"
                 )
+            annotate(outcome="quarantined" if invalid else "success")
             if invalid:
                 job.error_code = "INDEPENDENT_VALIDATION_FAILED"
                 logger.error("independent_validation_failed job_id=%s", job.id)
@@ -237,6 +278,7 @@ def process_one(factory, owner=None):
                 job.error_code or "",
             )
     except Exception as exc:
+        annotate(outcome="failure")
         code = exc.code if isinstance(exc, AppError) else "SOLVER_EXECUTION_FAILED"
         logger.error(
             "solve_failed job_id=%s code=%s exception_type=%s", job_id, code, type(exc).__name__
@@ -264,15 +306,42 @@ def process_one(factory, owner=None):
     return True
 
 
+def observe_queue(factory, telemetry):
+    """Measure real DB inventory under each tenant scope, without tenant labels."""
+    totals = {status: 0 for status in ("QUEUED", "RUNNING", "VALIDATING", "COMPLETED", "FAILED")}
+    oldest = None
+    with factory() as inventory:
+        tenants = list(inventory.scalars(select(Tenant.id)))
+    for tenant in tenants:
+        with factory() as db:
+            scope(db, tenant)
+            for status, count, created in db.execute(
+                select(JobRow.status, func.count(), func.min(JobRow.created_at))
+                .where(JobRow.tenant_id == tenant)
+                .group_by(JobRow.status)
+            ):
+                if status in totals:
+                    totals[status] += count
+                if status == "QUEUED" and created is not None:
+                    value = aware(created)
+                    oldest = value if oldest is None else min(oldest, value)
+    for status, count in totals.items():
+        telemetry.queue_depth.set(count, {"status": status})
+    telemetry.queue_age.set(max(0, (utcnow() - oldest).total_seconds()) if oldest else 0)
+
+
 def main():
     settings = Settings.from_env()
     settings.validate()
-    engine, factory = configure(settings)
+    configure_logging()
+    telemetry = Telemetry(settings, "cargopulse-worker")
+    engine, factory = configure(settings, telemetry)
     owner = os.getenv("WORKER_ID") or f"worker-{uuid4()}"
     logger.info("worker_started")
     try:
         while True:
             try:
+                observe_queue(factory, telemetry)
                 publish_hints(factory, settings.redis_url)
                 if not process_one(factory, owner):
                     time.sleep(1)
@@ -281,6 +350,7 @@ def main():
                 time.sleep(2)
     finally:
         engine.dispose()
+        telemetry.shutdown()
 
 
 if __name__ == "__main__":

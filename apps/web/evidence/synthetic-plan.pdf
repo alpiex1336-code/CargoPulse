@@ -1,0 +1,31 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 1566 >>
+stream
+BT /F1 9 Tf 35 575 Td 12 TL (CargoPulse SYNTHETIC decision report) Tj T* (TEAM_SYNTHETIC_UNVERIFIED - no external write) Tj T* (Plan: 7bb43f98-d342-4094-bcb1-d7515559116c) Tj T* (State: PROPOSED) Tj T* (Snapshot: f960c1aa34f1023fbfa3ec8ed676217593348b57494fbe5882cce69b68aed518) Tj T* (Policy: e131bf1ec921989fdc0aa97d9cee8c4988d8ecdf450499860c1c9c3c2c93722c) Tj T* (Assigned whole ULDs: 123) Tj T* (Unassigned whole ULDs: 17) Tj T* (Model: synthetic conservative envelope) Tj T* (Source: seeded-synthetic-generator-v1; event as-of UTC: 2026-11-10T08:37:45+00:00) Tj T* (proposed_departure_48h_eligible_uld_rate: numerator=123; denominator=128; ratio) Tj T* (Method: metrics-v1; status: COMPUTED; cohort: synthetic-recover-101-20261110T083745) Tj T* (UTC window: 2026-11-10T08:37:45+00:00 to 2026-11-12T08:37:45+00:00) Tj T* (proposed_departure_48h_all_affected_uld_rate: numerator=123; denominator=140; ratio) Tj T* (Method: metrics-v1; status: COMPUTED; cohort: synthetic-recover-101-20261110T083745) Tj T* (UTC window: 2026-11-10T08:37:45+00:00 to 2026-11-12T08:37:45+00:00) Tj T* (weighted_delay_hours: numerator=1680.000000; denominator=1; weighted_hours) Tj T* (Method: metrics-v1; status: COMPUTED; cohort: synthetic-recover-101-20261110T083745) Tj T* (UTC window: 2026-11-10T08:37:45+00:00 to 2026-11-12T08:37:45+00:00) Tj T* (unassigned_uld_count: numerator=17; denominator=1; ULD) Tj T* (Method: metrics-v1; status: COMPUTED; cohort: synthetic-recover-101-20261110T083745) Tj T* (UTC window: 2026-11-10T08:37:45+00:00 to 2026-11-12T08:37:45+00:00) Tj T* ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001859 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+1929
+%%EOF

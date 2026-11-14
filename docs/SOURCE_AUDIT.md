@@ -25,3 +25,8 @@ release notes, SQLAlchemy docs, HiGHS Python examples, PyJWT usage, PostgreSQL r
 security and package registries on 2026-11-10. Exact resolutions are in lockfiles.
 The Sites Worker runtime cannot host the requested Python/Postgres/HiGHS process
 architecture, so this repository uses the specified portable Node/Docker stack.
+
+The initial package README is preserved byte-for-byte in
+`docs/PLANNING_PACKAGE_README.md`; root `README.md` now documents the actual app.
+The original planning checksum manifest describes the imported planning package,
+not the later application or its generated evidence. Reference PDFs are unchanged.

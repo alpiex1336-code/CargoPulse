@@ -1,0 +1,98 @@
+name: Verify Recover
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:18.6-bookworm@sha256:f1ea2a1a4fb7b68d4836be1fdcb8a6466a89b072158bf9d97663600538c294c5
+        env:
+          POSTGRES_USER: cargopulse
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: [55432:5432]
+        options: >-
+          --health-cmd "pg_isready -U cargopulse -d postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8.2.3-alpine@sha256:08ad0b1d280850169a790dba1393ff7a90aef951fc19632cf4d3ce4f78e679ba
+        ports: [56379:6379]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    env:
+      PYTHONPATH: packages/contracts/python:services/api:services/worker:.
+      BACKEND_TEST_DATABASE_URL: postgresql+psycopg://cargopulse_app@127.0.0.1:55432/cargopulse_backend_test
+      OBSERVABILITY_TEST_DATABASE_URL: postgresql+psycopg://cargopulse_app@127.0.0.1:55432/cargopulse_observability_backend_test
+      CARGOPULSE_QA_WEB_URL: http://localhost:3101
+      CARGOPULSE_E2E_URL: http://localhost:3101
+      CARGOPULSE_PORT: '3101'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12.16'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.2'
+          cache: npm
+      - name: Install locked tools and dependencies
+        run: |
+          python -m pip install uv==0.12.19
+          uv sync --frozen
+          npm ci
+          npx playwright install --with-deps chromium
+          mkdir -p tmp/ci
+      - name: Lint, types, contracts and secret patterns
+        run: |
+          uv run ruff check services packages scripts tests
+          uv run ruff check services packages scripts --select S --ignore S101
+          uv run python scripts/check_repository.py
+          npm run typecheck
+          uv run python scripts/export_contracts.py --runtime
+          npm run contracts
+          git diff --exit-code -- packages/contracts
+      - name: Real container build and isolated migrations
+        run: |
+          uv run python scripts/provision_test_databases.py
+          python scripts/configure_local.py
+          docker compose up --build --wait -d
+      - name: Full Python and browser integration
+        run: |
+          uv run pytest --junitxml=tmp/ci/pytest.xml
+          npm run e2e
+      - name: Dependency review and SBOM
+        run: |
+          uv run pip-audit --format json --output tmp/ci/python-audit.json
+          npm audit --json > tmp/ci/npm-audit.json
+          uv run python scripts/generate_sbom.py
+      - name: Install verified image scanner
+        run: |
+          curl --fail --location --output tmp/ci/trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz
+          echo 'bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf  tmp/ci/trivy.tar.gz' | sha256sum -c -
+          tar -xzf tmp/ci/trivy.tar.gz -C tmp/ci trivy
+      - name: Scan built images and emit image SBOMs
+        run: |
+          for image in api web; do
+            tmp/ci/trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --format json --output tmp/ci/$image-vulnerabilities.json cargopulse-local-$image:latest
+            tmp/ci/trivy image --format cyclonedx --output tmp/ci/$image-sbom.json cargopulse-local-$image:latest
+          done
+      - name: Preserve evidence and failure logs
+        if: always()
+        run: docker compose logs --no-color --tail=250 > tmp/ci/compose.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: recover-verification
+          path: |
+            tmp/ci
+            SBOM.json
+            apps/web/evidence
+            test-results
+      - name: Stop isolated services
+        if: always()
+        run: docker compose down

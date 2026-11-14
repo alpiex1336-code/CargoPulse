@@ -2,6 +2,7 @@
 
 import os
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class Settings:
     max_body_bytes: int = 8_000_000
     max_pending_jobs: int = 8
     auto_create: bool = False
+    otel_endpoint: str = ""
 
     @classmethod
     def from_env(cls):
@@ -42,6 +44,7 @@ class Settings:
                 "OIDC_REDIRECT_URI", "http://localhost:3000/api/v1/auth/callback"
             ),
             oidc_required_acr=os.getenv("OIDC_REQUIRED_ACR", ""),
+            otel_endpoint=os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "").rstrip("/"),
             auto_create=os.getenv("AUTO_CREATE_SCHEMA", "false").lower() == "true",
             max_pending_jobs=int(os.getenv("MAX_PENDING_JOBS_PER_TENANT", "8")),
         )
@@ -49,6 +52,22 @@ class Settings:
     def validate(self):
         if not 1 <= self.max_pending_jobs <= 128:
             raise RuntimeError("MAX_PENDING_JOBS_PER_TENANT must be between 1 and 128")
+        if self.otel_endpoint:
+            endpoint = urlsplit(self.otel_endpoint)
+            local_http = (
+                self.environment == "development"
+                and endpoint.scheme == "http"
+                and endpoint.hostname in {"localhost", "127.0.0.1", "::1"}
+            )
+            if (
+                not endpoint.hostname
+                or endpoint.username
+                or endpoint.password
+                or endpoint.query
+                or endpoint.fragment
+                or not (endpoint.scheme == "https" or local_http)
+            ):
+                raise RuntimeError("OTLP requires HTTPS; loopback HTTP is development-only")
         if self.development_auth and self.environment != "development":
             raise RuntimeError("Development authentication requires APP_ENV=development")
         if self.environment != "development":
