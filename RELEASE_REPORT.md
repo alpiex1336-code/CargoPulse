@@ -3,9 +3,11 @@
 **Public L1 release: BLOCKED. Recover is implemented and running locally.
 The final image HIGH/CRITICAL gate now passes; public release remains unapproved.**
 
-No remote Git push, public deployment, airline connection or operational write was
-performed. Protect remains disabled. The original planning package and every
-reference PDF page were read before implementation; canonical contracts and
+Source was uploaded to the user-authorized GitHub repository on 2026-11-14;
+see README.md for the source location. No public application deployment, airline
+connection or operational write was performed. Protect remains disabled. The
+original planning package and every reference PDF page were read before
+implementation; canonical contracts and
 11 tests were frozen before exact shared-worktree delegation.
 
 ## Current executed milestone
@@ -110,8 +112,10 @@ L2/L3 require separate data/domain/operational authorization and are not approve
 Application authentication/storage/frontend source has changed since e40c676.
 `docs/evidence/runtime-source-hashes.json` binds all 31 running Python source files,
 45 web build inputs and packaging hashes to the final API/web image identities;
-contracts and optimizer/verifier algorithms remain unchanged. GitHub publication
-is deferred as requested; local runtime/private backups are ignored by Git.
+contracts and optimizer/verifier algorithms remain unchanged. The authorized
+GitHub source handoff retains the existing history on `main`; local runtime,
+credentials and private backups remain ignored by Git. This source upload does
+not satisfy the pending hosted CI, deployment or release-acceptance gates.
 
 Requested second-layer gpt-6.1-sol/high settings were used for delegated work.
 Earlier third-layer numerical work used the requested setting; a later Luna
