@@ -1,0 +1,2 @@
+- generated xml file: <workspace>/.local/interactive-v2-evidence/baseline-pytest.xml -
+================== 492 passed, 1 warning in 131.41s (0:02:11) ==================

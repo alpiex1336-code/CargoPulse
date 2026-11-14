@@ -343,7 +343,13 @@ def main():
             try:
                 observe_queue(factory, telemetry)
                 publish_hints(factory, settings.redis_url)
-                if not process_one(factory, owner):
+                from .analysis_worker import process_one_analysis
+
+                # Poll both durable queues each iteration; an analysis sweep must
+                # not starve the existing operational proposal workflow.
+                solved = process_one(factory, owner)
+                analysed = process_one_analysis(factory, owner)
+                if not solved and not analysed:
                     time.sleep(1)
             except Exception as exc:
                 logger.error("worker_poll_failed exception_type=%s", type(exc).__name__)

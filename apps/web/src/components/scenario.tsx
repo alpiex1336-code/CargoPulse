@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { RecoverAnalysis } from "./analysis";
 import { Urgency } from "./urgency";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -188,6 +189,7 @@ export function ScenarioWorkspace({ id }: { id: string }) {
           </strong>
         </div>
       </div>
+      <RecoverAnalysis scenario={scenario} canRun={Boolean(canSolve)} />
       <div className="workspace-grid">
         <div className="workspace-body">
           <div

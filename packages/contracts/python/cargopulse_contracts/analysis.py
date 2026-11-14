@@ -14,6 +14,7 @@ from .models import (
     Nonnegative,
     Number,
     Positive,
+    ScenarioSnapshot,
     SolutionPlan,
 )
 
@@ -232,5 +233,23 @@ class AnalysisRecord(Contract):
     has_external_write_permission: Literal[False] = False
 
 
+class AnalysisSummary(Contract):
+    id: UUID
+    kind: Literal["PROTECT", "RECOVER"]
+    status: Literal["QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"]
+    progress: int = Field(ge=0, le=100)
+    request_hash: Digest
+    scenario_hash: Digest
+    policy_hash: Digest
+    requested_by: str
+    created_at: datetime
+    finished_at: datetime | None
+    error_code: str | None
+
+
+class AnalysisExportRecord(AnalysisRecord):
+    input_snapshot: ScenarioSnapshot | None
+
+
 class AnalysisPage(Contract):
-    items: list[AnalysisRecord]
+    items: list[AnalysisSummary]

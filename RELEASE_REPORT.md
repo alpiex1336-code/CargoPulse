@@ -1,5 +1,9 @@
 # CargoPulse release gate
 
+## Analysis v2 feature candidate — 2026-11-14
+
+See [the analysis v2 implementation and verification boundary](docs/ANALYSIS_V2.md). New source is a feature candidate, not a release approval. Final hosted regression and image gates are pending; historical passing scans below are not results for this new build. Main is not merged.
+
 ## PR integration candidate — 2026-11-14
 
 AWS region forwarding and the visual branch are integrated in this candidate. Dispatch displays unknown/error states conservatively; urgency samples handling/equipment deadlines and uses bounded replay computation. A versioned aggregate Protect sandbox is development-only, stateless and independently checked; it is not the full Protect planner. The consolidated hosted run for this exact candidate is required before integration approval. Prior image/source hashes below describe their dated checkpoints, not this new build. Public/commercial release remains BLOCKED.

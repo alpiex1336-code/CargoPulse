@@ -4147,6 +4147,148 @@
         }
       }
     },
+    "/api/v1/fixtures/recover-analysis": {
+      "get": {
+        "summary": "Recover Fixture",
+        "operationId": "recover_fixture_api_v1_fixtures_recover_analysis_get",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "BALANCED_FEASIBLE",
+                "CAPACITY_PRESSURE",
+                "CONNECTION_SHOCK",
+                "DG_COLD_CHAIN_RESTRICTED",
+                "MISSING_EVIDENCE",
+                "ADVERSARIAL_EDGE_CASES"
+              ],
+              "type": "string",
+              "default": "BALANCED_FEASIBLE",
+              "title": "Profile"
+            }
+          },
+          {
+            "name": "seed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 109,
+              "title": "Seed"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Count"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/analysis/{id}": {
       "get": {
         "summary": "Get Run",
@@ -4535,7 +4677,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisExportRecord"
+                }
               }
             }
           },
@@ -4625,11 +4769,158 @@
   },
   "components": {
     "schemas": {
+      "AnalysisExportRecord": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROTECT",
+              "RECOVER"
+            ],
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "COMPLETED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "progress": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress"
+          },
+          "request_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Request Hash"
+          },
+          "scenario_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Scenario Hash"
+          },
+          "policy_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Policy Hash"
+          },
+          "requested_by": {
+            "type": "string",
+            "title": "Requested By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProtectAnalysisRequest"
+              },
+              {
+                "$ref": "#/components/schemas/RecoverAnalysisRequest"
+              }
+            ],
+            "title": "Request"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProtectAnalysisResult"
+              },
+              {
+                "$ref": "#/components/schemas/RecoverAnalysisResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "evidence_tier": {
+            "type": "string",
+            "const": "TEAM_SYNTHETIC_UNVERIFIED",
+            "title": "Evidence Tier",
+            "default": "TEAM_SYNTHETIC_UNVERIFIED"
+          },
+          "has_external_write_permission": {
+            "type": "boolean",
+            "const": false,
+            "title": "Has External Write Permission",
+            "default": false
+          },
+          "input_snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenarioSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "progress",
+          "request_hash",
+          "scenario_hash",
+          "policy_hash",
+          "requested_by",
+          "created_at",
+          "finished_at",
+          "error_code",
+          "request",
+          "result",
+          "input_snapshot"
+        ],
+        "title": "AnalysisExportRecord"
+      },
       "AnalysisPage": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/AnalysisRecord"
+              "$ref": "#/components/schemas/AnalysisSummary"
             },
             "type": "array",
             "title": "Items"
@@ -4860,6 +5151,103 @@
           "scope"
         ],
         "title": "AnalysisSolveEvidence"
+      },
+      "AnalysisSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROTECT",
+              "RECOVER"
+            ],
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "COMPLETED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "progress": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress"
+          },
+          "request_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Request Hash"
+          },
+          "scenario_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Scenario Hash"
+          },
+          "policy_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Policy Hash"
+          },
+          "requested_by": {
+            "type": "string",
+            "title": "Requested By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "progress",
+          "request_hash",
+          "scenario_hash",
+          "policy_hash",
+          "requested_by",
+          "created_at",
+          "finished_at",
+          "error_code"
+        ],
+        "title": "AnalysisSummary"
       },
       "Assignment": {
         "properties": {

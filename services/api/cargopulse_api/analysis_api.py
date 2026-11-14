@@ -5,26 +5,31 @@ import json
 from uuid import UUID, uuid4
 
 from cargopulse_contracts import (
+    AnalysisExportRecord,
     AnalysisPage,
     AnalysisRecord,
+    AnalysisSummary,
     Profile,
     ProtectAnalysisRequest,
     ProtectPoint,
     ProtectScenario,
     RecoverAnalysisRequest,
     RecoverDeadlinePoint,
+    RuleSet,
+    ScenarioSnapshot,
     canonical_hash,
 )
 from fastapi import Depends, Header, Query, Request
 from fastapi.responses import Response
 from sqlalchemy import func, select
+from sqlalchemy.orm import load_only
 
 from . import domain as d
 from .analysis_tables import AnalysisRun
 from .controlled_csv import SpreadsheetCSVWriter
-from .db import scope, utcnow
+from .db import aware, scope, utcnow
 from .security import AppError, audit, require
-from .tables import ScenarioRow, SnapshotRow
+from .tables import PolicyRow, ScenarioRow, SnapshotRow
 
 
 def protect_policy_hash(scenario):
@@ -36,10 +41,14 @@ def protect_policy_hash(scenario):
 
 
 def record(row):
-    return AnalysisRecord.model_validate({
+    data = {
         key: getattr(row, key) for key in AnalysisRecord.model_fields
         if key not in {"evidence_tier", "has_external_write_permission"}
-    })
+    }
+    for key in ("created_at", "finished_at"):
+        if data[key] is not None:
+            data[key] = aware(data[key])
+    return AnalysisRecord.model_validate(data)
 
 
 def install_analysis_routes(app, config, route, database, principal, read_principal):
@@ -91,7 +100,7 @@ def install_analysis_routes(app, config, route, database, principal, read_princi
                        db=Depends(database, scope="function"), p=Depends(principal)):
         require(p, "controller", "load_analyst", "manager")
         protect_enabled()
-        return d.idempotent(db, request, p, key, "analysis.protect.create", body, 202,
+        return d.idempotent(db, request, p, key, "analysis.protect.create", body.model_dump(mode="json"), 202,
                             lambda: enqueue(db, p, body))
 
     @route("POST", "/analysis/recover/deadline-sweeps", AnalysisRecord, 202)
@@ -99,7 +108,7 @@ def install_analysis_routes(app, config, route, database, principal, read_princi
                        key: str = Header(alias="Idempotency-Key"),
                        db=Depends(database, scope="function"), p=Depends(principal)):
         require(p, "controller", "manager")
-        return d.idempotent(db, request, p, key, "analysis.recover.create", body, 202,
+        return d.idempotent(db, request, p, key, "analysis.recover.create", body.model_dump(mode="json"), 202,
                             lambda: enqueue(db, p, body))
 
     @route("GET", "/analysis/protect/fixture", ProtectScenario)
@@ -121,8 +130,34 @@ def install_analysis_routes(app, config, route, database, principal, read_princi
         query = select(AnalysisRun).where(AnalysisRun.tenant_id == str(p.tenant_id))
         if config.environment != "development":
             query = query.where(AnalysisRun.kind != "PROTECT")
-        return AnalysisPage(items=[record(r) for r in db.scalars(
-            query.order_by(AnalysisRun.created_at.desc()).limit(limit))])
+        fields = AnalysisSummary.model_fields
+        query = query.options(load_only(*(getattr(AnalysisRun, key) for key in fields)))
+        summaries = []
+        for row in db.scalars(query.order_by(AnalysisRun.created_at.desc()).limit(limit)):
+            data = {key: getattr(row, key) for key in fields}
+            data["created_at"] = aware(data["created_at"])
+            data["finished_at"] = aware(data["finished_at"]) if data["finished_at"] else None
+            summaries.append(AnalysisSummary.model_validate(data))
+        return AnalysisPage(items=summaries)
+
+    @route("GET", "/fixtures/recover-analysis", ScenarioSnapshot)
+    def recover_fixture(profile: Profile = "BALANCED_FEASIBLE", seed: int = Query(109, ge=0, le=1_000_000),
+                        count: int = Query(50, ge=1, le=1200),
+                        db=Depends(database, scope="function"), p=Depends(read_principal)):
+        from packages.domain_fixtures.analysis_profiles import make_recover_profile
+
+        # As with the original fixture route, a generator never publishes policy.
+        # Bind the illustrative network to the tenant's already reviewed rules.
+        scope(db, str(p.tenant_id))
+        row = db.scalar(select(PolicyRow).where(
+            PolicyRow.tenant_id == str(p.tenant_id), PolicyRow.state == "PUBLISHED",
+        ).order_by(PolicyRow.created_at.desc()).limit(1))
+        if row is None:
+            raise AppError(409, "POLICY_NOT_PUBLISHED", "Publish reviewed rules before creating fixtures")
+        rules = RuleSet.model_validate(row.payload)
+        d.require_published_policy(db, str(p.tenant_id), rules)
+        source = make_recover_profile(profile, seed, count)
+        return source.model_copy(update={"tenant_id": p.tenant_id, "policy": rules})
 
     @route("GET", "/analysis/{id}", AnalysisRecord)
     def get_run(id: UUID, db=Depends(database, scope="function"), p=Depends(read_principal)):
@@ -150,13 +185,15 @@ def install_analysis_routes(app, config, route, database, principal, read_princi
                 return point
         raise AppError(404, "NOT_FOUND", "No independently stored point with that identifier")
 
-    @route("GET", "/analysis/{id}/export")
+    @route("GET", "/analysis/{id}/export", AnalysisExportRecord)
     def export_run(id: UUID, request: Request, format: str = Query("json", pattern="^(json|csv)$"),
                    db=Depends(database, scope="function"), p=Depends(read_principal)):
         row = owned(db, id, p)
         if row.status != "COMPLETED":
             raise AppError(409, "ANALYSIS_NOT_COMPLETE", "Completed immutable evidence is required")
-        data = record(row).model_dump(mode="json")
+        data = AnalysisExportRecord(
+            **record(row).model_dump(), input_snapshot=row.input_snapshot,
+        ).model_dump(mode="json")
         audit(db, str(p.tenant_id), p.subject, "analysis.export", row.id, "SUCCESS",
               request.state.correlation_id, format)
         if format == "json":
@@ -165,11 +202,12 @@ def install_analysis_routes(app, config, route, database, principal, read_princi
             buffer = io.StringIO()
             writer = SpreadsheetCSVWriter(buffer)
             writer.writerow(["analysis_id", "point_id", "scenario_hash", "policy_hash", "request_hash",
-                             "kind", "evidence_tier", "independent_validation", "point_json", "request_json"])
+                             "kind", "evidence_tier", "independent_validation", "point_json", "request_json", "input_snapshot_json"])
             for point in data["result"]["points"]:
                 writer.writerow([data["id"], point["id"], data["scenario_hash"], data["policy_hash"],
                                  data["request_hash"], data["kind"], data["evidence_tier"],
-                                 point["independent_validation"], json.dumps(point), json.dumps(data["request"])])
+                                 point["independent_validation"], json.dumps(point), json.dumps(data["request"]),
+                                 json.dumps(data["input_snapshot"])])
             content, media = buffer.getvalue(), "text/csv"
         return Response(content, media_type=media, headers={
             "Content-Disposition": f'attachment; filename="analysis-{id}.{format}"',

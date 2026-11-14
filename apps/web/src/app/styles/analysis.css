@@ -1,0 +1,40 @@
+.analysis-explorer { margin-block: 24px; }
+.analysis-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+.analysis-controls label { flex: 1 1 170px; min-width: 0; }
+.analysis-controls .analysis-grid-input { flex-basis: 320px; }
+.analysis-controls input, .analysis-controls select { width: 100%; }
+.analysis-run-state { margin-top: 16px; min-width: 0; }
+.analysis-run-state progress { width: 100%; height: 8px; accent-color: var(--jade); margin-block: 12px; }
+.analysis-chart-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.analysis-chart-tools label { flex-direction: row; align-items: center; margin: 0; }
+.analysis-chart-tools input { width: 140px; min-height: 32px; padding: 0; }
+.analysis-chart svg { width: 100%; height: auto; min-height: 180px; display: block; overflow: visible; }
+.analysis-chart svg text, .analysis-timeline text { fill: var(--ink-dim); font-size: 12px; }
+.analysis-chart circle[role="button"] { cursor: pointer; }
+.analysis-chart circle[aria-pressed="true"] { stroke: var(--gold-deep); stroke-width: 4px; }
+.analysis-chart circle:focus-visible { outline: 2px solid var(--jade); outline-offset: 5px; }
+.analysis-provenance { display: grid; grid-template-columns: minmax(130px, 1fr) 3fr; gap: 10px 20px; margin-block: 16px; }
+.analysis-provenance dd { min-width: 0; }
+.analysis-timeline { width: 100%; margin-block: 20px; }
+tr[aria-selected="true"] td { background: var(--celadon); }
+.analysis-explorer .hub-chart { max-height: 360px; margin-block: 20px; }
+.hub-route[data-selected] .hub-route-line { stroke-width: 4px; }
+.hub-route[data-selected] .hub-route-marker { stroke-width: 3px; stroke: var(--gold-deep); }
+.analysis-explorer .summary-grid strong { overflow-wrap: anywhere; font-size: clamp(17px, 1.8vw, 28px); }
+.demo-flag { white-space: normal; height: auto; min-height: 26px; }
+@media (max-width: 767px) {
+  .analysis-controls { gap: 10px; }
+  .analysis-controls label { flex-basis: 100%; }
+  .analysis-controls button { width: 100%; }
+  .analysis-provenance { grid-template-columns: 1fr; gap: 4px; }
+  .analysis-provenance dd { margin-bottom: 12px; }
+  .analysis-chart-tools { gap: 8px; }
+  .analysis-chart-tools label { width: 100%; }
+  .analysis-run-state .actions { flex-wrap: wrap; }
+  .analysis-run-state code { overflow-wrap: anywhere; }
+  .analysis-explorer .hub-chart { min-height: 220px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .analysis-explorer *, .analysis-chart * { animation: none !important; transition: none !important; }
+}
+tr[aria-selected="true"] .quiet { color: var(--jade); }

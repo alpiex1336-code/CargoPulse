@@ -33,9 +33,12 @@ export function Operations() {
   const [source, setSource] = useState("");
   useEffect(() => {
     const sourceId = new URLSearchParams(location.search).get("source");
-    if (sourceId && /^[a-fA-F0-9-]{36}$/.test(sourceId)) setSource(sourceId);
+    if (sourceId && /^[a-fA-F0-9\-]{36}$/.test(sourceId)) setSource(sourceId);
   }, []);
   const [title, setTitle] = useState("");
+  const [analysisProfile, setAnalysisProfile] = useState("BALANCED_FEASIBLE");
+  const [analysisSeed, setAnalysisSeed] = useState(109);
+  const [analysisCount, setAnalysisCount] = useState(24);
   const [validated, setValidated] = useState<Model<"ImportRecord">>();
   const [receipt, setReceipt] = useState<Model<"SnapshotReceipt">>();
   const [error, setError] = useState<unknown>();
@@ -63,6 +66,13 @@ export function Operations() {
       setInput(JSON.stringify(data, null, 2));
       setValidated(undefined);
       setReceipt(undefined);
+    });
+  }
+  async function loadAnalysisFixture() {
+    await run("analysis-fixture", async () => {
+      const data = await api<Snapshot>(`/fixtures/recover-analysis?profile=${analysisProfile}&seed=${analysisSeed}&count=${analysisCount}`);
+      setInput(JSON.stringify(data, null, 2));
+      setValidated(undefined); setReceipt(undefined);
     });
   }
   async function validate() {
@@ -273,6 +283,16 @@ export function Operations() {
           <button className="button" onClick={loadFixture} disabled={!!busy}>
             {t("Load synthetic fixture", "載入合成測試資料")}
           </button>
+          <details className="raw">
+            <summary>{t("Deadline-analysis synthetic profiles", "期限分析合成設定")}</summary>
+            <div className="toolbar analysis-controls">
+              <label>{t("Recovery synthetic profile", "復原合成設定")}<select value={analysisProfile} onChange={e => setAnalysisProfile(e.target.value)}>{["BALANCED_FEASIBLE", "CAPACITY_PRESSURE", "CONNECTION_SHOCK", "DG_COLD_CHAIN_RESTRICTED", "MISSING_EVIDENCE", "ADVERSARIAL_EDGE_CASES"].map(profile => <option key={profile}>{profile}</option>)}</select></label>
+              <label>{t("Recovery seed", "復原種子")}<input type="number" min={0} max={1000000} value={analysisSeed} onChange={e => setAnalysisSeed(Number(e.target.value))} /></label>
+              <label>{t("Affected ULD count", "受影響 ULD 數目")}<input type="number" min={1} max={1200} value={analysisCount} onChange={e => setAnalysisCount(Number(e.target.value))} /></label>
+              <button className="button" disabled={!!busy} onClick={loadAnalysisFixture}>{t("Load deadline profile", "載入期限設定")}</button>
+            </div>
+            <p>{t("Loading fills the source editor only. Validate, commit and create a scenario through the normal workflow.", "載入僅填寫來源編輯器；請透過正常流程驗證、提交及建立情境。")}</p>
+          </details>
           <label>
             {t("Source snapshot JSON", "來源快照 JSON")}
             <textarea
@@ -362,7 +382,7 @@ export function Operations() {
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 placeholder="UUID"
-                pattern="[a-fA-F0-9-]{36}"
+                pattern="[a-fA-F0-9\-]{36}"
               />
             </label>
             <label>

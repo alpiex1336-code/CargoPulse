@@ -1,5 +1,9 @@
 # Security review and release conditions
 
+## Analysis v2 security boundary — 2026-11-14
+
+See [the analysis v2 implementation and verification boundary](docs/ANALYSIS_V2.md). New source is a feature candidate, not a release approval. Final hosted regression and image gates are pending; historical passing scans below are not results for this new build. Main is not merged.
+
 ## PR integration safeguards — 2026-11-14
 
 New expensive analysis has per-process nonblocking admission and bounded replay/cache sizes. Protect sandbox requests fail outside development, solver/checker failures fail closed, and every returned sandbox names its model revision. Current-data comparison is suppressed for missing, stale, mismatched or pruned candidates. Held evidence is explicitly hypothetical and never grants canonical plan/approval authority. This source review does not establish cloud security, aviation clearance or independent commercial acceptance.

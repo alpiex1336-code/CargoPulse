@@ -1,5 +1,9 @@
 # CargoPulse verification report
 
+## Analysis v2 verification — 2026-11-14
+
+See [the analysis v2 implementation and verification boundary](docs/ANALYSIS_V2.md). New source is a feature candidate, not a release approval. Final hosted regression and image gates are pending; historical passing scans below are not results for this new build. Main is not merged.
+
 ## PR integration verification boundary — 2026-11-14
 
 This candidate adds held-replay/full-enumeration equivalence tests (including strict equipment expiry), production sandbox denial, invalid-plan rejection, bounded analysis admission and 13 real-browser resource-boundary cases. These new cases must run together with the existing full hosted suite. Independent source review found and corrected six classes of visual/analysis issues; source review is not a substitute for the consolidated test result. Historical results below remain dated evidence.

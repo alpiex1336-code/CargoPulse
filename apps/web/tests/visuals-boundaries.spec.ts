@@ -60,7 +60,7 @@ test.beforeAll(async ({ browser }) => {
 test.beforeEach(async ({ page }) => { await signIn(page); });
 
 test("Protect remains a labelled, versioned synthetic load-selection sandbox", async ({ page }) => {
-  await page.goto("/protect");
+  await page.goto("/protect/sandbox");
   await expect(page.getByText("Synthetic sandbox", { exact: true })).toBeVisible();
   await expect(page.getByText(/synthetic-awb-selection-v1/)).toBeVisible();
   await expect(page.getByText("Outcome by policy", { exact: true }).first()).toBeVisible();

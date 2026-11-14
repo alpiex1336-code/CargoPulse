@@ -83,7 +83,7 @@ def test_frozen_0001_and_upgrade_existing_0003(database_urls, monkeypatch, exist
         "sessions": {"authentication_context_hash"},
     }
     for table in Base.metadata.sorted_tables:
-        if table.name == "oidc_flows":
+        if table.name in {"oidc_flows", "analysis_runs"}:
             continue
         expected = set(table.columns.keys()) - later_columns.get(table.name, set())
         assert {c["name"] for c in initial.get_columns(table.name)} == expected
@@ -159,7 +159,7 @@ def test_frozen_0001_and_upgrade_existing_0003(database_urls, monkeypatch, exist
     assert session_columns["authentication_context_hash"]["nullable"]
     assert session_columns["authentication_context_hash"]["type"].length == 64
     with owner.connect() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0005"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0006"
         if existing:
             assert db.execute(text("SELECT status, trace_context FROM solve_jobs")).one() == (
                 "QUEUED",
@@ -167,7 +167,11 @@ def test_frozen_0001_and_upgrade_existing_0003(database_urls, monkeypatch, exist
             )
         assert (
             db.scalar(text("SELECT count(*) FROM pg_policies WHERE policyname='tenant_isolation'"))
-            == 12
+            == 13
+        )
+        assert "analysis_runs" not in initial.get_table_names()
+        assert {c["name"] for c in inspect(owner).get_columns("analysis_runs")} == set(
+            Base.metadata.tables["analysis_runs"].columns.keys()
         )
     grant_application(owner)
     owner.dispose()

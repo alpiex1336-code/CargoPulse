@@ -96,7 +96,7 @@ export function PageHeader({
         <h1>{title}</h1>
         <p className="lede">{description}</p>
       </div>
-      {action}
+      {action ? <div className="page-header-action">{action}</div> : null}
     </header>
   );
 }
@@ -160,7 +160,7 @@ export function Section({
         <h2>{title}</h2>
         {aside}
       </div>
-      {children}
+      <div className="panel-body">{children}</div>
     </section>
   );
 }

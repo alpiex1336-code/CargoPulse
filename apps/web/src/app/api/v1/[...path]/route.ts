@@ -3,9 +3,9 @@ import { apiOrigin } from "@/lib/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const reads =
-  /^(me|events|fixtures\/recover|policies|metrics|audit|health\/(live|ready)|auth\/(csrf|login|callback)|imports\/[a-f0-9-]+|scenarios\/[a-f0-9-]+(?:\/(candidates|urgency))?|policies\/[a-f0-9-]+|reports\/[a-f0-9-]+\/export|jobs\/[a-f0-9-]+|plans\/[a-f0-9-]+(?:\/alternatives)?|protect\/sandbox)$/;
+  /^(me|events|fixtures\/(recover|recover-analysis)|policies|metrics|audit|health\/(live|ready)|auth\/(csrf|login|callback)|imports\/[a-f0-9-]+|scenarios\/[a-f0-9-]+(?:\/(candidates|urgency))?|policies\/[a-f0-9-]+|reports\/[a-f0-9-]+\/export|jobs\/[a-f0-9-]+|plans\/[a-f0-9-]+(?:\/alternatives)?|protect\/sandbox|analysis(?:\/protect\/fixture|\/[a-f0-9-]+(?:\/(?:export|points\/[A-Za-z0-9_-]{1,100}))?)?)$/;
 const writes =
-  /^(auth\/(development|logout)|imports\/(validate|upload-csv)|policies\/drafts|policies\/[a-f0-9-]+\/publish|imports\/[a-f0-9-]+\/commit|scenarios|scenarios\/[a-f0-9-]+\/(solve|supersede)|plans\/[a-f0-9-]+\/decisions)$/;
+  /^(auth\/(development|logout)|imports\/(validate|upload-csv)|policies\/drafts|policies\/[a-f0-9-]+\/publish|imports\/[a-f0-9-]+\/commit|scenarios|scenarios\/[a-f0-9-]+\/(solve|supersede)|plans\/[a-f0-9-]+\/decisions|analysis\/(protect\/frontiers|recover\/deadline-sweeps|[a-f0-9-]+\/cancel))$/;
 
 class BoundedBodyError extends Error {
   constructor(readonly status: number) { super("Bounded request body rejected"); }

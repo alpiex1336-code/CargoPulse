@@ -625,6 +625,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fixtures/recover-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recover Fixture */
+        get: operations["recover_fixture_api_v1_fixtures_recover_analysis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analysis/{id}": {
         parameters: {
             query?: never;
@@ -697,10 +714,64 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalysisExportRecord */
+        AnalysisExportRecord: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "PROTECT" | "RECOVER";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /** Progress */
+            progress: number;
+            /** Request Hash */
+            request_hash: string;
+            /** Scenario Hash */
+            scenario_hash: string;
+            /** Policy Hash */
+            policy_hash: string;
+            /** Requested By */
+            requested_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Request */
+            request: components["schemas"]["ProtectAnalysisRequest"] | components["schemas"]["RecoverAnalysisRequest"];
+            /** Result */
+            result: components["schemas"]["ProtectAnalysisResult"] | components["schemas"]["RecoverAnalysisResult"] | null;
+            /**
+             * Evidence Tier
+             * @default TEAM_SYNTHETIC_UNVERIFIED
+             * @constant
+             */
+            evidence_tier: "TEAM_SYNTHETIC_UNVERIFIED";
+            /**
+             * Has External Write Permission
+             * @default false
+             * @constant
+             */
+            has_external_write_permission: false;
+            input_snapshot: components["schemas"]["ScenarioSnapshot"] | null;
+        };
         /** AnalysisPage */
         AnalysisPage: {
             /** Items */
-            items: components["schemas"]["AnalysisRecord"][];
+            items: components["schemas"]["AnalysisSummary"][];
         };
         /** AnalysisRecord */
         AnalysisRecord: {
@@ -778,6 +849,43 @@ export interface components {
             reason: string;
             /** Scope */
             scope: string;
+        };
+        /** AnalysisSummary */
+        AnalysisSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "PROTECT" | "RECOVER";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /** Progress */
+            progress: number;
+            /** Request Hash */
+            request_hash: string;
+            /** Scenario Hash */
+            scenario_hash: string;
+            /** Policy Hash */
+            policy_hash: string;
+            /** Requested By */
+            requested_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Error Code */
+            error_code: string | null;
         };
         /** Assignment */
         Assignment: {
@@ -5746,6 +5854,102 @@ export interface operations {
             };
         };
     };
+    recover_fixture_api_v1_fixtures_recover_analysis_get: {
+        parameters: {
+            query?: {
+                profile?: "BALANCED_FEASIBLE" | "CAPACITY_PRESSURE" | "CONNECTION_SHOCK" | "DG_COLD_CHAIN_RESTRICTED" | "MISSING_EVIDENCE" | "ADVERSARIAL_EDGE_CASES";
+                seed?: number;
+                count?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioSnapshot"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_run_api_v1_analysis__id__get: {
         parameters: {
             query?: never;
@@ -6050,7 +6254,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AnalysisExportRecord"];
                 };
             };
             /** @description Bad Request */

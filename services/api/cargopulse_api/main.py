@@ -1095,6 +1095,7 @@ def create_app(settings: Settings | None = None):
             # A reachable database with missing release tables/columns is not ready.
             db.execute(text("SELECT trace_context FROM solve_jobs LIMIT 0"))
             db.execute(text("SELECT authentication_context_hash FROM sessions LIMIT 0"))
+            db.execute(text("SELECT request_hash, result, lease_until FROM analysis_runs LIMIT 0"))
             dependencies[
                 "postgresql" if db.bind.dialect.name == "postgresql" else "sqlite_development"
             ] = "ok"
