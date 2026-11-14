@@ -3643,10 +3643,1224 @@
           }
         }
       }
+    },
+    "/api/v1/analysis/protect/frontiers": {
+      "post": {
+        "summary": "Create Protect",
+        "operationId": "create_protect_api_v1_analysis_protect_frontiers_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProtectAnalysisRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/recover/deadline-sweeps": {
+      "post": {
+        "summary": "Create Recover",
+        "operationId": "create_recover_api_v1_analysis_recover_deadline_sweeps_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverAnalysisRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/protect/fixture": {
+      "get": {
+        "summary": "Protect Fixture",
+        "operationId": "protect_fixture_api_v1_analysis_protect_fixture_get",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "BALANCED_FEASIBLE",
+                "CAPACITY_PRESSURE",
+                "CONNECTION_SHOCK",
+                "DG_COLD_CHAIN_RESTRICTED",
+                "MISSING_EVIDENCE",
+                "ADVERSARIAL_EDGE_CASES"
+              ],
+              "type": "string",
+              "default": "BALANCED_FEASIBLE",
+              "title": "Profile"
+            }
+          },
+          {
+            "name": "seed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 109,
+              "title": "Seed"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1200,
+              "minimum": 0,
+              "default": 50,
+              "title": "Count"
+            }
+          },
+          {
+            "name": "capacity_factor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[12]?\\d)(\\.\\d{1,3})?$",
+              "default": "1",
+              "title": "Capacity Factor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectScenario"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis": {
+      "get": {
+        "summary": "List Runs",
+        "operationId": "list_runs_api_v1_analysis_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/{id}": {
+      "get": {
+        "summary": "Get Run",
+        "operationId": "get_run_api_v1_analysis__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/{id}/cancel": {
+      "post": {
+        "summary": "Cancel Run",
+        "operationId": "cancel_run_api_v1_analysis__id__cancel_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/{id}/points/{point_id}": {
+      "get": {
+        "summary": "Get Point",
+        "operationId": "get_point_api_v1_analysis__id__points__point_id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "point_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Point Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ProtectPoint"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RecoverDeadlinePoint"
+                    }
+                  ],
+                  "title": "Response Get Point Api V1 Analysis  Id  Points  Point Id  Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/analysis/{id}/export": {
+      "get": {
+        "summary": "Export Run",
+        "operationId": "export_run_api_v1_analysis__id__export_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(json|csv)$",
+              "default": "json",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnalysisPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "AnalysisPage"
+      },
+      "AnalysisRecord": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROTECT",
+              "RECOVER"
+            ],
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "COMPLETED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "progress": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress"
+          },
+          "request_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Request Hash"
+          },
+          "scenario_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Scenario Hash"
+          },
+          "policy_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Policy Hash"
+          },
+          "requested_by": {
+            "type": "string",
+            "title": "Requested By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProtectAnalysisRequest"
+              },
+              {
+                "$ref": "#/components/schemas/RecoverAnalysisRequest"
+              }
+            ],
+            "title": "Request"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProtectAnalysisResult"
+              },
+              {
+                "$ref": "#/components/schemas/RecoverAnalysisResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "evidence_tier": {
+            "type": "string",
+            "const": "TEAM_SYNTHETIC_UNVERIFIED",
+            "title": "Evidence Tier",
+            "default": "TEAM_SYNTHETIC_UNVERIFIED"
+          },
+          "has_external_write_permission": {
+            "type": "boolean",
+            "const": false,
+            "title": "Has External Write Permission",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "progress",
+          "request_hash",
+          "scenario_hash",
+          "policy_hash",
+          "requested_by",
+          "created_at",
+          "finished_at",
+          "error_code",
+          "request",
+          "result"
+        ],
+        "title": "AnalysisRecord"
+      },
+      "AnalysisSolveEvidence": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPTIMAL",
+              "FEASIBLE",
+              "INFEASIBLE",
+              "TIME_LIMIT_NO_FEASIBLE",
+              "ERROR"
+            ],
+            "title": "Status"
+          },
+          "proven_optimal": {
+            "type": "boolean",
+            "title": "Proven Optimal"
+          },
+          "objective_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objective Value"
+          },
+          "best_bound": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Bound"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "string",
+                "ge": 0,
+                "le": "1000000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap"
+          },
+          "wall_time_ms": {
+            "type": "string",
+            "title": "Wall Time Ms",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "solver_version": {
+            "type": "string",
+            "title": "Solver Version"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "proven_optimal",
+          "wall_time_ms",
+          "solver_version",
+          "reason",
+          "scope"
+        ],
+        "title": "AnalysisSolveEvidence"
+      },
       "Assignment": {
         "properties": {
           "cargo_unit_id": {
@@ -4187,6 +5401,50 @@
         ],
         "title": "Connection"
       },
+      "CoverageCount": {
+        "properties": {
+          "numerator": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Numerator"
+          },
+          "denominator": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Denominator"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "ge": 0,
+                "le": "1000000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROPOSED",
+              "UNDEFINED"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "numerator",
+          "denominator",
+          "rate",
+          "status"
+        ],
+        "title": "CoverageCount"
+      },
       "CreateScenario": {
         "properties": {
           "source_snapshot_id": {
@@ -4232,6 +5490,34 @@
           "csrf"
         ],
         "title": "CsrfToken"
+      },
+      "CumulativeCoveragePoint": {
+        "properties": {
+          "deadline_hours": {
+            "type": "string",
+            "title": "Deadline Hours",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "numerator": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Numerator"
+          },
+          "denominator": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Denominator"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "deadline_hours",
+          "numerator",
+          "denominator"
+        ],
+        "title": "CumulativeCoveragePoint"
       },
       "DecisionReceipt": {
         "properties": {
@@ -5426,6 +6712,369 @@
         ],
         "title": "Problem"
       },
+      "ProtectAnalysisRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "PROTECT",
+            "title": "Kind",
+            "default": "PROTECT"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/ProtectScenario"
+          },
+          "offload_cap": {
+            "type": "string",
+            "title": "Offload Cap",
+            "default": "0.05"
+          },
+          "max_points": {
+            "type": "integer",
+            "maximum": 24.0,
+            "minimum": 2.0,
+            "title": "Max Points",
+            "default": 12
+          },
+          "max_solver_seconds": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Max Solver Seconds",
+            "default": 30
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario"
+        ],
+        "title": "ProtectAnalysisRequest"
+      },
+      "ProtectAnalysisResult": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "PROTECT",
+            "title": "Kind",
+            "default": "PROTECT"
+          },
+          "scenario_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Scenario Hash"
+          },
+          "policy_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Policy Hash"
+          },
+          "solver_version": {
+            "type": "string",
+            "title": "Solver Version"
+          },
+          "generator_version": {
+            "type": "string",
+            "title": "Generator Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "CAP_INFEASIBLE",
+              "INFEASIBLE",
+              "PARTIAL",
+              "UNDEFINED"
+            ],
+            "title": "Status"
+          },
+          "minimum_possible_offloaded": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Possible Offloaded"
+          },
+          "minimum_offload_proven": {
+            "type": "boolean",
+            "title": "Minimum Offload Proven"
+          },
+          "minimum_point_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Point Id"
+          },
+          "under_cap_point_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Under Cap Point Id"
+          },
+          "frontier_point_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "type": "array",
+            "title": "Frontier Point Ids"
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProtectPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ProtectPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/ProtectScenario"
+          },
+          "offload_cap": {
+            "type": "string",
+            "title": "Offload Cap"
+          },
+          "frontier_scope": {
+            "type": "string",
+            "title": "Frontier Scope"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_hash",
+          "policy_hash",
+          "solver_version",
+          "generator_version",
+          "status",
+          "minimum_possible_offloaded",
+          "minimum_offload_proven",
+          "minimum_point_id",
+          "under_cap_point_id",
+          "frontier_point_ids",
+          "baseline",
+          "points",
+          "scenario",
+          "offload_cap",
+          "frontier_scope",
+          "limitations"
+        ],
+        "title": "ProtectAnalysisResult"
+      },
+      "ProtectAwb": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Id"
+          },
+          "actual_mass_kg": {
+            "type": "string",
+            "title": "Actual Mass Kg",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "packaging_mass_kg": {
+            "type": "string",
+            "title": "Packaging Mass Kg",
+            "default": "0",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "volume_m3": {
+            "type": "string",
+            "title": "Volume M3",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "service_priority": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Service Priority",
+            "default": 1
+          },
+          "guaranteed": {
+            "type": "boolean",
+            "title": "Guaranteed",
+            "default": false
+          },
+          "frozen_loaded": {
+            "type": "boolean",
+            "title": "Frozen Loaded",
+            "default": false
+          },
+          "previous_loaded": {
+            "type": "boolean",
+            "title": "Previous Loaded",
+            "default": false
+          },
+          "eligible": {
+            "type": "boolean",
+            "title": "Eligible",
+            "default": true
+          },
+          "exclusion_reasons": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Exclusion Reasons"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "actual_mass_kg",
+          "volume_m3"
+        ],
+        "title": "ProtectAwb"
+      },
+      "ProtectMetrics": {
+        "properties": {
+          "booked_awb_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Booked Awb Count"
+          },
+          "offloaded_awb_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offloaded Awb Count"
+          },
+          "offload_awb_rate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "ge": 0,
+                "le": "1000000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offload Awb Rate"
+          },
+          "rate_status": {
+            "type": "string",
+            "enum": [
+              "COMPUTED",
+              "UNDEFINED"
+            ],
+            "title": "Rate Status"
+          },
+          "carried_chargeable_kg": {
+            "type": "string",
+            "title": "Carried Chargeable Kg",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "actual_loaded_mass_kg": {
+            "type": "string",
+            "title": "Actual Loaded Mass Kg",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "volume_m3": {
+            "type": "string",
+            "title": "Volume M3",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "position_capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Capacity"
+          },
+          "uld_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uld Count"
+          },
+          "guaranteed_service_breach_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Guaranteed Service Breach Count"
+          },
+          "constraint_violations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Constraint Violations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "booked_awb_count",
+          "offloaded_awb_count",
+          "offload_awb_rate",
+          "rate_status",
+          "carried_chargeable_kg",
+          "actual_loaded_mass_kg",
+          "volume_m3",
+          "guaranteed_service_breach_count",
+          "constraint_violations"
+        ],
+        "title": "ProtectMetrics"
+      },
       "ProtectPlan": {
         "properties": {
           "scope": {
@@ -5502,6 +7151,92 @@
         ],
         "title": "ProtectPlan",
         "description": "Synthetic, stateless Protect sandbox result. Nothing is stored or sent."
+      },
+      "ProtectPoint": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Id"
+          },
+          "objective": {
+            "type": "string",
+            "enum": [
+              "MIN_OFFLOAD",
+              "MAX_CHARGEABLE_UNDER_CAP",
+              "FRONTIER",
+              "PRIORITY_FILL"
+            ],
+            "title": "Objective"
+          },
+          "offload_budget": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offload Budget"
+          },
+          "selected_awb_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "type": "array",
+            "title": "Selected Awb Ids"
+          },
+          "omitted_reasons": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Omitted Reasons"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/ProtectMetrics"
+          },
+          "cap_compliant": {
+            "type": "boolean",
+            "title": "Cap Compliant"
+          },
+          "independent_validation": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL"
+            ],
+            "title": "Independent Validation"
+          },
+          "constraint_findings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Constraint Findings"
+          },
+          "solve": {
+            "$ref": "#/components/schemas/AnalysisSolveEvidence"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "objective",
+          "offload_budget",
+          "selected_awb_ids",
+          "omitted_reasons",
+          "metrics",
+          "cap_compliant",
+          "independent_validation",
+          "constraint_findings",
+          "solve"
+        ],
+        "title": "ProtectPoint"
       },
       "ProtectPolicyResult": {
         "properties": {
@@ -5614,6 +7349,120 @@
           "check_findings"
         ],
         "title": "ProtectPolicyResult"
+      },
+      "ProtectScenario": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "const": "protect-analysis-v2",
+            "title": "Schema Version",
+            "default": "protect-analysis-v2"
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "BALANCED_FEASIBLE",
+              "CAPACITY_PRESSURE",
+              "CONNECTION_SHOCK",
+              "DG_COLD_CHAIN_RESTRICTED",
+              "MISSING_EVIDENCE",
+              "ADVERSARIAL_EDGE_CASES"
+            ],
+            "title": "Profile",
+            "default": "BALANCED_FEASIBLE"
+          },
+          "seed": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "default": 109
+          },
+          "generator_version": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Generator Version",
+            "default": "protect-profiles-v2"
+          },
+          "awbs": {
+            "items": {
+              "$ref": "#/components/schemas/ProtectAwb"
+            },
+            "type": "array",
+            "maxItems": 1200,
+            "title": "Awbs"
+          },
+          "payload_kg": {
+            "type": "string",
+            "title": "Payload Kg",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "volume_m3": {
+            "type": "string",
+            "title": "Volume M3",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "fixed_tare_kg": {
+            "type": "string",
+            "title": "Fixed Tare Kg",
+            "default": "0",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "volumetric_kg_per_m3": {
+            "type": "string",
+            "title": "Volumetric Kg Per M3",
+            "default": "167",
+            "gt": 0,
+            "le": "1000000000"
+          },
+          "tariff_version": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Tariff Version",
+            "default": "synthetic-tariff-167-v1"
+          },
+          "policy_version": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Policy Version",
+            "default": "synthetic-protect-policy-v2"
+          },
+          "scope": {
+            "type": "string",
+            "const": "AGGREGATE_SYNTHETIC_ONLY",
+            "title": "Scope",
+            "default": "AGGREGATE_SYNTHETIC_ONLY"
+          },
+          "split_rule": {
+            "type": "string",
+            "const": "FULL_AWB_ONLY",
+            "title": "Split Rule",
+            "default": "FULL_AWB_ONLY"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Assumptions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "awbs",
+          "payload_kg",
+          "volume_m3"
+        ],
+        "title": "ProtectScenario"
       },
       "ProtectShipment": {
         "properties": {
@@ -5798,6 +7647,379 @@
           "blocking"
         ],
         "title": "QualityIssue"
+      },
+      "RecoverAnalysisRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "RECOVER",
+            "title": "Kind",
+            "default": "RECOVER"
+          },
+          "scenario_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Scenario Id"
+          },
+          "milestone": {
+            "type": "string",
+            "enum": [
+              "PROPOSED_FIRST_DEPARTURE",
+              "PROPOSED_LAST_ARRIVAL"
+            ],
+            "title": "Milestone",
+            "default": "PROPOSED_LAST_ARRIVAL"
+          },
+          "denominator_scope": {
+            "type": "string",
+            "enum": [
+              "ALL_AFFECTED_ULD",
+              "INITIAL_ELIGIBLE_ULD"
+            ],
+            "title": "Denominator Scope",
+            "default": "ALL_AFFECTED_ULD"
+          },
+          "deadlines_hours": {
+            "items": {
+              "type": "string",
+              "ge": 0,
+              "le": "1000000000"
+            },
+            "type": "array",
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Deadlines Hours"
+          },
+          "horizon_hours": {
+            "type": "string",
+            "title": "Horizon Hours",
+            "default": "48",
+            "gt": 0,
+            "le": "1000000000"
+          },
+          "max_solver_seconds": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Max Solver Seconds",
+            "default": 30
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_id"
+        ],
+        "title": "RecoverAnalysisRequest"
+      },
+      "RecoverAnalysisResult": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "RECOVER",
+            "title": "Kind",
+            "default": "RECOVER"
+          },
+          "scenario_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Scenario Hash"
+          },
+          "policy_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Policy Hash"
+          },
+          "generator_version": {
+            "type": "string",
+            "title": "Generator Version"
+          },
+          "solver_version": {
+            "type": "string",
+            "title": "Solver Version"
+          },
+          "milestone": {
+            "type": "string",
+            "enum": [
+              "PROPOSED_FIRST_DEPARTURE",
+              "PROPOSED_LAST_ARRIVAL"
+            ],
+            "title": "Milestone"
+          },
+          "denominator_scope": {
+            "type": "string",
+            "enum": [
+              "ALL_AFFECTED_ULD",
+              "INITIAL_ELIGIBLE_ULD"
+            ],
+            "title": "Denominator Scope"
+          },
+          "cohort_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "type": "array",
+            "title": "Cohort Ids"
+          },
+          "initially_eligible_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "type": "array",
+            "title": "Initially Eligible Ids"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "NOT_FEASIBLE_WITHIN_HORIZON",
+              "PARTIAL",
+              "BLOCKED",
+              "UNDEFINED"
+            ],
+            "title": "Status"
+          },
+          "earliest_complete_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "ge": 0,
+                "le": "1000000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest Complete Hours"
+          },
+          "earliest_complete_proven": {
+            "type": "boolean",
+            "title": "Earliest Complete Proven"
+          },
+          "previous_event_hours": {
+            "anyOf": [
+              {
+                "type": "string",
+                "ge": 0,
+                "le": "1000000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Event Hours"
+          },
+          "previous_event_point_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Event Point Id"
+          },
+          "earliest_point_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest Point Id"
+          },
+          "fixed_plan_point_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Plan Point Id"
+          },
+          "fixed_plan_curve": {
+            "items": {
+              "$ref": "#/components/schemas/CumulativeCoveragePoint"
+            },
+            "type": "array",
+            "title": "Fixed Plan Curve"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/RecoverDeadlinePoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "baseline_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SolutionPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Event Count"
+          },
+          "candidate_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Candidate Count"
+          },
+          "pruned_paths": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Pruned Paths"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scenario_hash",
+          "policy_hash",
+          "generator_version",
+          "solver_version",
+          "milestone",
+          "denominator_scope",
+          "cohort_ids",
+          "initially_eligible_ids",
+          "status",
+          "earliest_complete_hours",
+          "earliest_complete_proven",
+          "previous_event_hours",
+          "previous_event_point_id",
+          "earliest_point_id",
+          "fixed_plan_point_id",
+          "fixed_plan_curve",
+          "points",
+          "baseline_plan",
+          "event_count",
+          "candidate_count",
+          "pruned_paths",
+          "limitations"
+        ],
+        "title": "RecoverAnalysisResult"
+      },
+      "RecoverDeadlinePoint": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Id"
+          },
+          "deadline_hours": {
+            "type": "string",
+            "title": "Deadline Hours",
+            "ge": 0,
+            "le": "1000000000"
+          },
+          "deadline_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deadline At"
+          },
+          "all_affected": {
+            "$ref": "#/components/schemas/CoverageCount"
+          },
+          "initially_eligible": {
+            "$ref": "#/components/schemas/CoverageCount"
+          },
+          "selected_cohort": {
+            "$ref": "#/components/schemas/CoverageCount"
+          },
+          "full_coverage": {
+            "type": "boolean",
+            "title": "Full Coverage"
+          },
+          "independent_validation": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL",
+              "NOT_AVAILABLE"
+            ],
+            "title": "Independent Validation"
+          },
+          "pruned_paths": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Pruned Paths"
+          },
+          "solve": {
+            "$ref": "#/components/schemas/AnalysisSolveEvidence"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SolutionPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remaining_reasons": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Remaining Reasons"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "deadline_hours",
+          "deadline_at",
+          "all_affected",
+          "initially_eligible",
+          "selected_cohort",
+          "full_coverage",
+          "independent_validation",
+          "pruned_paths",
+          "solve",
+          "plan",
+          "remaining_reasons"
+        ],
+        "title": "RecoverDeadlinePoint"
       },
       "Role": {
         "type": "string",

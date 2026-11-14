@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from . import runtime_tables  # noqa: F401
+from . import analysis_tables, runtime_tables  # noqa: F401
 from .tables import Base, Identity, PolicyRow, Tenant
 
 TENANT_A = "10000000-0000-4000-8000-000000000001"

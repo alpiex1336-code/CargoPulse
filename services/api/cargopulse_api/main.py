@@ -1126,6 +1126,9 @@ def create_app(settings: Settings | None = None):
             response.status_code = 503
         return Health(status="ok" if required_ok else "unavailable", dependencies=dependencies)
 
+    from .analysis_api import install_analysis_routes
+
+    install_analysis_routes(app, config, route, database, principal, read_principal)
     return app
 
 
