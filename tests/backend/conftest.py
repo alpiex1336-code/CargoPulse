@@ -1,4 +1,4 @@
-"""Fast SQLite tests are explicitly not PostgreSQL/RLS/concurrency proof."""
+"""Isolated file-backed SQLite tests are not PostgreSQL/RLS/concurrency proof."""
 import pytest
 from cargopulse_api.config import Settings
 from cargopulse_api.main import create_app
@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 @pytest.fixture
 def client(tmp_path):
     settings = Settings(environment="development", development_auth=True, auto_create=True,
-        database_url="sqlite:///:memory:", object_root=str(tmp_path / "objects"),
+        # Concurrent requests need independent connections. An in-memory StaticPool
+        # shares one transaction across threads and can produce spurious auth failures.
+        database_url=f"sqlite:///{tmp_path / 'backend.sqlite'}", object_root=str(tmp_path / "objects"),
         app_base_url="http://testserver", redis_url="redis://127.0.0.1:56379/0")
     with TestClient(create_app(settings)) as c:
         yield c
