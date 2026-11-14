@@ -6,7 +6,7 @@
     "typecheck": "npm run typecheck --workspace apps/web",
     "build": "npm run build --workspace apps/web",
     "dev": "npm run dev --workspace apps/web",
-    "e2e": "playwright test"
+    "e2e": "playwright test --config apps/web/playwright.config.ts"
   },
   "devDependencies": {"openapi-typescript": "7.13.0", "@playwright/test": "1.65.0"},
   "engines": {"node": ">=24.14.0 <25"}

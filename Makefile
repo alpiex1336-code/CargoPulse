@@ -7,7 +7,7 @@ install:
 	$(UV) sync --frozen
 	npm ci
 contracts:
-	$(UV) run python scripts/export_contracts.py
+	$(UV) run python scripts/export_contracts.py --runtime
 	npm run contracts
 test:
 	$(UV) run pytest
