@@ -3,7 +3,7 @@ import { apiOrigin } from "@/lib/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const reads =
-  /^(me|events|fixtures\/recover|policies|metrics|audit|health\/(live|ready)|auth\/(csrf|login|callback)|imports\/[a-f0-9-]+|scenarios\/[a-f0-9-]+(?:\/(candidates|urgency))?|policies\/[a-f0-9-]+|reports\/[a-f0-9-]+\/export|jobs\/[a-f0-9-]+|plans\/[a-f0-9-]+(?:\/alternatives)?)$/;
+  /^(me|events|fixtures\/recover|policies|metrics|audit|health\/(live|ready)|auth\/(csrf|login|callback)|imports\/[a-f0-9-]+|scenarios\/[a-f0-9-]+(?:\/(candidates|urgency))?|policies\/[a-f0-9-]+|reports\/[a-f0-9-]+\/export|jobs\/[a-f0-9-]+|plans\/[a-f0-9-]+(?:\/alternatives)?|protect\/sandbox)$/;
 const writes =
   /^(auth\/(development|logout)|imports\/(validate|upload-csv)|policies\/drafts|policies\/[a-f0-9-]+\/publish|imports\/[a-f0-9-]+\/commit|scenarios|scenarios\/[a-f0-9-]+\/(solve|supersede)|plans\/[a-f0-9-]+\/decisions)$/;
 
@@ -96,7 +96,8 @@ async function forward(
         body,
         redirect: "manual",
         cache: "no-store",
-        signal: AbortSignal.timeout(15000),
+        // Urgency analysis recomputes routes at every cutoff; allow it longer than other reads.
+        signal: AbortSignal.timeout(/\/urgency$/.test(path) ? 60000 : 15000),
       },
     );
     const outgoing = new Headers({ "Cache-Control": "no-store" });

@@ -1,7 +1,7 @@
 # Run CargoPulse locally
 
 This is a real synthetic recovery application, not a live airline connection.
-Protect and all external operational writes are disabled. See `RELEASE_REPORT.md`
+Operational Protect and all external writes are disabled; a synthetic Protect sandbox is development-only. See `RELEASE_REPORT.md`
 for the exact verification/release status; local success is not L1 publication.
 
 ## Docker path
@@ -207,3 +207,11 @@ and the portable setup at the top of this document instead. `.local` contains
 runtime disks and private backups; deleting it can delete local evaluation state.
 A physical-host reboot, new-host restore, automatic backup schedule and managed
 production durability remain outside the measured local verification.
+
+## Protect sandbox boundary
+
+Development mode includes a versioned, stateless synthetic AWB-selection sandbox.
+It models aggregate mass/volume only, not ULD build-up, positions, balance, DG
+segregation or operational clearance. The sandbox API and page are unavailable
+outside development; full Protect and external airline writes remain disabled.
+Urgency with held evidence is a hypothetical replay, not current operational authority.

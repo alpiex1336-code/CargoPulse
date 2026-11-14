@@ -269,8 +269,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Urgency */
+        /**
+         * Urgency
+         * @description Immutable replay; held evidence is hypothetical and never feeds approval.
+         */
         get: operations["urgency_api_v1_scenarios__id__urgency_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/protect/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Protect Sandbox
+         * @description Stateless synthetic pre-cutoff load plan; no persistence, connector or write.
+         */
+        get: operations["protect_sandbox_api_v1_protect_sandbox_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1184,6 +1207,110 @@ export interface components {
              * @default []
              */
             quality_issues: components["schemas"]["QualityIssue"][];
+        };
+        /**
+         * ProtectPlan
+         * @description Synthetic, stateless Protect sandbox result. Nothing is stored or sent.
+         */
+        ProtectPlan: {
+            /** Scope */
+            scope: string;
+            /**
+             * Model Version
+             * @constant
+             */
+            model_version: "synthetic-awb-selection-v1";
+            /**
+             * Synthetic
+             * @constant
+             */
+            synthetic: true;
+            /** Seed */
+            seed: number;
+            /** Flight Number */
+            flight_number: string;
+            /** Payload Kg */
+            payload_kg: number;
+            /** Volume M3 */
+            volume_m3: number;
+            /** Volumetric Kg Per M3 */
+            volumetric_kg_per_m3: number;
+            /** Shipments */
+            shipments: components["schemas"]["ProtectShipment"][];
+            /** Results */
+            results: components["schemas"]["ProtectPolicyResult"][];
+            /**
+             * Has External Write Permission
+             * @constant
+             */
+            has_external_write_permission: false;
+        };
+        /** ProtectPolicyResult */
+        ProtectPolicyResult: {
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy: "CARGOPULSE_LOAD_OPTIMIZER" | "PRIORITY_FILL";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "OPTIMAL" | "FEASIBLE" | "TIME_LIMIT" | "INFEASIBLE" | "GREEDY_REFERENCE";
+            /** Solve Ms */
+            solve_ms: number;
+            /** Loaded Count */
+            loaded_count: number;
+            /** Offloaded Count */
+            offloaded_count: number;
+            /** Offloaded Priority Count */
+            offloaded_priority_count: number;
+            /** Weight Used Kg */
+            weight_used_kg: number;
+            /** Volume Used M3 */
+            volume_used_m3: number;
+            /** Weight Utilization */
+            weight_utilization: number;
+            /** Volume Utilization */
+            volume_utilization: number;
+            /** Chargeable Carried Kg */
+            chargeable_carried_kg: number;
+            /** Offloaded Weight Kg */
+            offloaded_weight_kg: number;
+            /**
+             * Independent Check
+             * @enum {string}
+             */
+            independent_check: "PASS" | "FAIL";
+            /** Check Findings */
+            check_findings: string[];
+        };
+        /**
+         * ProtectShipment
+         * @description One synthetic booked AWB in the Protect sandbox (aggregate mass/volume only).
+         */
+        ProtectShipment: {
+            /** Id */
+            id: string;
+            /**
+             * Service Class
+             * @enum {string}
+             */
+            service_class: "GENERAL" | "PRIORITY" | "EXPRESS";
+            /** Guaranteed */
+            guaranteed: boolean;
+            /** Weight Kg */
+            weight_kg: number;
+            /** Volume M3 */
+            volume_m3: number;
+            /** Density Kg M3 */
+            density_kg_m3: number;
+            /** Chargeable Kg */
+            chargeable_kg: number;
+            /** Loaded Optimized */
+            loaded_optimized: boolean;
+            /** Loaded Priority Fill */
+            loaded_priority_fill: boolean;
         };
         /** Provenance */
         Provenance: {
@@ -3010,7 +3137,9 @@ export interface operations {
     };
     urgency_api_v1_scenarios__id__urgency_get: {
         parameters: {
-            query?: never;
+            query?: {
+                evidence?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -3026,6 +3155,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UrgencyPoint"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    protect_sandbox_api_v1_protect_sandbox_get: {
+        parameters: {
+            query?: {
+                seed?: number;
+                shipments?: number;
+                demand?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectPlan"];
                 };
             };
             /** @description Bad Request */

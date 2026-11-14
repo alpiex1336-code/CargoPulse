@@ -12,11 +12,12 @@ import {
 import { LocaleSwitch, useLocale } from "./locale";
 const navigation = [
   ["/operations", "Recovery desk", "復原作業台", "01"],
-  ["/evidence", "Evidence", "證據", "02"],
-  ["/policies", "Policies", "政策", "03"],
-  ["/integrations", "Integrations", "整合", "04"],
-  ["/audit", "Audit trail", "稽核紀錄", "05"],
-  ["/help", "Operator guide", "操作指引", "06"],
+  ["/protect", "Protect sandbox", "Protect 沙盒", "02"],
+  ["/evidence", "Evidence", "證據", "03"],
+  ["/policies", "Policies", "政策", "04"],
+  ["/integrations", "Integrations", "整合", "05"],
+  ["/audit", "Audit trail", "稽核紀錄", "06"],
+  ["/help", "Operator guide", "操作指引", "07"],
 ] as const;
 export function Shell({
   user,
@@ -178,7 +179,7 @@ export function Shell({
             {t("EXTERNAL WRITES DISABLED", "外部寫入已停用")}
           </span>
           <Link href="/protect" className="muted-link">
-            {t("Protect · unavailable", "Protect · 尚未提供")}
+            {t("Protect · synthetic sandbox", "Protect · 合成沙盒")}
           </Link>
         </div>
       </aside>

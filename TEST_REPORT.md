@@ -1,5 +1,9 @@
 # CargoPulse verification report
 
+## PR integration verification boundary — 2026-11-14
+
+This candidate adds held-replay/full-enumeration equivalence tests (including strict equipment expiry), production sandbox denial, invalid-plan rejection, bounded analysis admission and 13 real-browser resource-boundary cases. These new cases must run together with the existing full hosted suite. Independent source review found and corrected six classes of visual/analysis issues; source review is not a substitute for the consolidated test result. Historical results below remain dated evidence.
+
 ## Hosted integration checkpoint — 2026-11-14, through PR #4
 
 The actual PR #3 hosted logs show **319 Python and 14 browser passes**.

@@ -70,3 +70,7 @@ Users are pre-provisioned locally against (issuer, subject, tenant) for OIDC.
 
 Contract registry functions throw intentionally and never serve traffic. The actual
 API must implement every enabled endpoint; unfinished P1/P2 routes remain absent.
+
+## Development analysis additions (2026-11-14)
+
+`ProtectPlan` is a versioned synthetic aggregate AWB-selection response, available only in development. It does not represent operational Protect. Urgency replay remains advisory: `evidence=hold` freezes observation freshness but preserves handling deadlines and equipment coverage. Canonical solve/approval paths continue to enforce current evidence. The API bounds analysis admission, event count and cache model count. No external write or data connector is enabled.

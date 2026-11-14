@@ -93,9 +93,12 @@ def build_feasible_paths(
     return _build_feasible_paths(snapshot, decision_time, prune=True)
 
 
-def _build_feasible_paths(snapshot, decision_time=None, *, prune):
+def _build_feasible_paths(snapshot, decision_time=None, *, prune, evidence_time=None):
     at = decision(snapshot, decision_time)
-    quality = validate_snapshot(snapshot, at)
+    # Evidence freshness is judged at `ev`; route timing (ready/cutoff) always at `at`.
+    # Only the urgency what-if passes evidence_time; plans and approvals never do.
+    ev = decision(snapshot, evidence_time) if evidence_time else at
+    quality = validate_snapshot(snapshot, ev)
     excluded = []
     paths = []
     pruned = 0
@@ -145,23 +148,23 @@ def _build_feasible_paths(snapshot, decision_time=None, *, prune):
                 if f.id in visited or f.destination == u.origin:
                     continue
                 perm = permissions.get((u.id, f.id))
-                if not perm or not valid(perm.dg, at, f.arrival_at, age):
+                if not perm or not valid(perm.dg, ev, f.arrival_at, age):
                     reject(u, f, "A", "DG_PERMISSION_NOT_VERIFIED")
                     continue
                 if u.dg_class == "FREIGHTER_ONLY" and not f.is_freighter:
                     reject(u, f, "A", "DG_AIRCRAFT_INCOMPATIBLE")
                     continue
-                if not valid(u.security, at, f.arrival_at, age):
+                if not valid(u.security, ev, f.arrival_at, age):
                     reject(u, f, "A", "SECURITY_NOT_VERIFIED")
                     continue
-                if not valid(u.serviceability, at, f.arrival_at, age):
+                if not valid(u.serviceability, ev, f.arrival_at, age):
                     reject(u, f, "B", "ULD_SERVICEABILITY_NOT_VERIFIED")
                     continue
-                if not valid(perm.load_control, at, f.arrival_at, age):
+                if not valid(perm.load_control, ev, f.arrival_at, age):
                     reject(u, f, "B", "LOAD_CONTROL_NOT_VERIFIED")
                     continue
                 if f.status != "SCHEDULED" or not valid(
-                    f.capacity_verification, at, f.arrival_at, age
+                    f.capacity_verification, ev, f.arrival_at, age
                 ):
                     reject(u, f, "C", "FLIGHT_CAPACITY_NOT_VERIFIED")
                     continue
@@ -173,17 +176,17 @@ def _build_feasible_paths(snapshot, decision_time=None, *, prune):
                 ):
                     reject(u, f, "C", "FLIGHT_CAPACITY_INSUFFICIENT_OR_UNKNOWN")
                     continue
-                if not valid(perm.customs, at, f.arrival_at, age):
+                if not valid(perm.customs, ev, f.arrival_at, age):
                     reject(u, f, "D", "CUSTOMS_NOT_VERIFIED")
                     continue
                 # Even non-cold cargo needs an explicit applicability/permission assertion.
-                if not valid(perm.cold_chain, at, f.arrival_at, age):
+                if not valid(perm.cold_chain, ev, f.arrival_at, age):
                     reject(u, f, "F", "COLD_CHAIN_NOT_VERIFIED")
                     continue
                 ready = max(available, at)
                 if inbound:
                     c = conns.get((inbound.id, f.id))
-                    if not c or not valid(c.verification, at, f.departure_at, age):
+                    if not c or not valid(c.verification, ev, f.departure_at, age):
                         reject(u, f, "E", "CONNECTION_NOT_VERIFIED")
                         continue
                     ready = max(
@@ -197,7 +200,7 @@ def _build_feasible_paths(snapshot, decision_time=None, *, prune):
                     if (
                         u.uld_type not in p.allowed_uld_types
                         or u.contour not in p.allowed_contours
-                        or not valid(p.envelope_verification, at, f.arrival_at, age)
+                        or not valid(p.envelope_verification, ev, f.arrival_at, age)
                         or u.actual_mass_kg > p.max_unit_mass_kg
                         or u.actual_volume_m3 > p.max_unit_volume_m3
                     ):
@@ -219,7 +222,7 @@ def _build_feasible_paths(snapshot, decision_time=None, *, prune):
                     for w in windows[f.origin]
                     if w.capacity_units > 0
                     and max(ready, w.start_at) + dur <= min(w.end_at, f.cutoff_at)
-                    and valid(w.equipment_verification, at, max(ready, w.start_at) + dur, age)
+                    and valid(w.equipment_verification, ev, max(ready, w.start_at) + dur, age)
                 ]
                 if not handling:
                     reject(u, f, "G", "HANDLING_WINDOW_NOT_VERIFIED_OR_UNAVAILABLE")
@@ -348,24 +351,97 @@ def build_time_expanded_graph(snapshot, decision_time=None):
     }
 
 
+def urgency_decision_times(snapshot: ScenarioSnapshot, *, hold_evidence: bool = False):
+    """Sample real decision deadlines, including handling lead time and evidence expiry.
+
+    Refuse an overly dense replay instead of silently omitting a deadline or creating
+    an unbounded synchronous response. This helper never changes solve eligibility.
+    """
+    tick = timedelta(microseconds=1)
+    duration = timedelta(seconds=snapshot.policy.handling_seconds)
+    age = timedelta(seconds=snapshot.policy.source_max_age_seconds)
+    horizon = max([snapshot.valid_until, *(f.cutoff_at for f in snapshot.flights)])
+    times = {snapshot.as_of}
+
+    def add(at):
+        if snapshot.as_of <= at <= horizon:
+            times.add(at)
+            if len(times) > 64:
+                raise ValueError("URGENCY_EVENT_LIMIT")
+
+    windows = defaultdict(list)
+    for window in snapshot.handling_windows:
+        windows[window.airport].append(window)
+    for flight in snapshot.flights:
+        for window in windows[flight.origin]:
+            add(min(flight.cutoff_at, window.end_at) - duration + tick)
+            # Equipment evidence must cover the entire handling operation; this
+            # strict deadline still matters when observation freshness is held.
+            add(window.equipment_verification.valid_until - duration)
+    if not hold_evidence:
+        add(snapshot.valid_until)
+        add(snapshot.provenance.observed_at + age + tick)
+        proofs = []
+        for unit in snapshot.cargo_units:
+            proofs.extend((unit.security, unit.serviceability))
+        for flight in snapshot.flights:
+            proofs.append(flight.capacity_verification)
+            proofs.extend(p.envelope_verification for p in flight.positions)
+        proofs.extend(w.equipment_verification for w in snapshot.handling_windows)
+        proofs.extend(c.verification for c in snapshot.connections)
+        for permission in snapshot.route_permissions:
+            proofs.extend((permission.dg, permission.customs,
+                           permission.cold_chain, permission.load_control))
+        for proof in proofs:
+            add(proof.valid_until)
+            add(proof.observed_at + age + tick)
+    return sorted(times)
+
+
 def compute_urgency_delta(
-    snapshot: ScenarioSnapshot, decision_times: list[datetime]
+    snapshot: ScenarioSnapshot, decision_times: list[datetime], *, hold_evidence: bool = False
 ) -> list[UrgencyPoint]:
-    base = _build_feasible_paths(snapshot, prune=False)
+    """Weighted-delay increase if the decision waits until each time.
+
+    hold_evidence=True is a what-if for visualising route cliffs: evidence is judged as of
+    the snapshot, so only cutoffs/connections close options. It never feeds a plan.
+    """
+    evidence = snapshot.as_of if hold_evidence else None
+    base = _build_feasible_paths(snapshot, prune=False, evidence_time=evidence)
     initial = {}
     for p in base.paths:
         initial[p.cargo_unit_id] = min(
             initial.get(p.cargo_unit_id, p.weighted_delay_hours), p.weighted_delay_hours
         )
+    # Index once per candidate set; scanning every path for every ULD is quadratic.
+    reference_by_unit = defaultdict(list)
+    for path in base.paths:
+        reference_by_unit[path.cargo_unit_id].append(path)
+    windows = {w.id: w for w in snapshot.handling_windows}
+    duration = timedelta(seconds=snapshot.policy.handling_seconds)
     points = []
     for at in decision_times:
         at = decision(snapshot, at)
         if at < snapshot.as_of:
             raise ValueError("Urgency replay cannot precede snapshot availability")
-        current = _build_feasible_paths(snapshot, at, prune=False)
+        current_by_unit = defaultdict(list)
+        if hold_evidence:
+            # With frozen evidence and immutable capacity, only the first handling
+            # deadline can remove a base path. It precedes departure/arrival, so a
+            # decision still before it cannot newly invalidate a downstream transfer.
+            for path in base.paths:
+                window = windows[path.legs[0].handling_window_id]
+                if at <= path.cutoff_at and at + duration < window.equipment_verification.valid_until:
+                    current_by_unit[path.cargo_unit_id].append(path)
+        else:
+            current = base if at == snapshot.as_of else _build_feasible_paths(
+                snapshot, at, prune=False
+            )
+            for path in current.paths:
+                current_by_unit[path.cargo_unit_id].append(path)
         for u in snapshot.cargo_units:
-            options = [p for p in current.paths if p.cargo_unit_id == u.id]
-            reference = [p for p in base.paths if p.cargo_unit_id == u.id]
+            options = current_by_unit[u.id]
+            reference = reference_by_unit[u.id]
             value = min((p.weighted_delay_hours for p in options), default=None)
             points.append(
                 UrgencyPoint(

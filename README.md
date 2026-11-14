@@ -3,7 +3,7 @@
 CargoPulse is a persistent air-cargo recovery decision-support application with a
 Next.js workspace, FastAPI, PostgreSQL, a durable leased worker, HiGHS optimisation
 and an independent physical/metric verifier. All supplied operations are synthetic.
-Every decision stays inside CargoPulse. Protect and airline connectors are disabled.
+Every decision stays inside CargoPulse. Operational Protect and airline connectors are disabled; development has an explicitly synthetic Protect sandbox.
 
 **Release status: Recover is implemented and running locally; public L1 release
 is BLOCKED.** See [release evidence](RELEASE_REPORT.md) and
@@ -88,3 +88,11 @@ PostgreSQL data must be logically migrated to a new Alpine volume before using
 the new runtime; see [the migration notes](docs/RUNNING.md#runtime-upgrades).
 The local setup does not deploy the application or authorize airline access or
 operational writes. Source sharing uses the repository above.
+
+## Protect sandbox boundary
+
+Development mode includes a versioned, stateless synthetic AWB-selection sandbox.
+It models aggregate mass/volume only, not ULD build-up, positions, balance, DG
+segregation or operational clearance. The sandbox API and page are unavailable
+outside development; full Protect and external airline writes remain disabled.
+Urgency with held evidence is a hypothetical replay, not current operational authority.

@@ -439,7 +439,12 @@ export function ScenarioWorkspace({ id }: { id: string }) {
             ) : null}
             {tab === "network" ? (
               <>
-                <Urgency scenarioId={id} />
+                <Urgency
+                  scenarioId={id}
+                  cargoUnits={scenario.snapshot.cargo_units}
+                  asOf={scenario.snapshot.as_of}
+                  validUntil={scenario.snapshot.valid_until}
+                />
                 <Section
                   title={t("Flight timeline & capacity", "航班時間軸及容量")}
                   aside={

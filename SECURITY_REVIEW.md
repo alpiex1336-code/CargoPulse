@@ -1,5 +1,9 @@
 # Security review and release conditions
 
+## PR integration safeguards — 2026-11-14
+
+New expensive analysis has per-process nonblocking admission and bounded replay/cache sizes. Protect sandbox requests fail outside development, solver/checker failures fail closed, and every returned sandbox names its model revision. Current-data comparison is suppressed for missing, stale, mismatched or pruned candidates. Held evidence is explicitly hypothetical and never grants canonical plan/approval authority. This source review does not establish cloud security, aviation clearance or independent commercial acceptance.
+
 **Public L1: BLOCKED. The exact final runtime image HIGH/CRITICAL gate passes.
 This is bounded engineering evidence, not security certification or ASVS compliance.**
 

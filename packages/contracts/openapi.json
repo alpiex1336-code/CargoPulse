@@ -1653,6 +1653,7 @@
     "/api/v1/scenarios/{id}/urgency": {
       "get": {
         "summary": "Urgency",
+        "description": "Immutable replay; held evidence is hypothetical and never feeds approval.",
         "operationId": "urgency_api_v1_scenarios__id__urgency_get",
         "parameters": [
           {
@@ -1663,6 +1664,17 @@
               "type": "string",
               "format": "uuid",
               "title": "Id"
+            }
+          },
+          {
+            "name": "evidence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(current|hold)$",
+              "default": "current",
+              "title": "Evidence"
             }
           }
         ],
@@ -1677,6 +1689,143 @@
                     "$ref": "#/components/schemas/UrgencyPoint"
                   },
                   "title": "Response Urgency Api V1 Scenarios  Id  Urgency Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/protect/sandbox": {
+      "get": {
+        "summary": "Protect Sandbox",
+        "description": "Stateless synthetic pre-cutoff load plan; no persistence, connector or write.",
+        "operationId": "protect_sandbox_api_v1_protect_sandbox_get",
+        "parameters": [
+          {
+            "name": "seed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "default": 109,
+              "title": "Seed"
+            }
+          },
+          {
+            "name": "shipments",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 150,
+              "minimum": 10,
+              "default": 45,
+              "title": "Shipments"
+            }
+          },
+          {
+            "name": "demand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 2.5,
+              "minimum": 1.0,
+              "default": 1.5,
+              "title": "Demand"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectPlan"
                 }
               }
             }
@@ -5276,6 +5425,266 @@
           "correlation_id"
         ],
         "title": "Problem"
+      },
+      "ProtectPlan": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "title": "Scope"
+          },
+          "model_version": {
+            "type": "string",
+            "const": "synthetic-awb-selection-v1",
+            "title": "Model Version"
+          },
+          "synthetic": {
+            "type": "boolean",
+            "const": true,
+            "title": "Synthetic"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "flight_number": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Flight Number"
+          },
+          "payload_kg": {
+            "type": "integer",
+            "title": "Payload Kg"
+          },
+          "volume_m3": {
+            "type": "number",
+            "title": "Volume M3"
+          },
+          "volumetric_kg_per_m3": {
+            "type": "integer",
+            "title": "Volumetric Kg Per M3"
+          },
+          "shipments": {
+            "items": {
+              "$ref": "#/components/schemas/ProtectShipment"
+            },
+            "type": "array",
+            "title": "Shipments"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ProtectPolicyResult"
+            },
+            "type": "array",
+            "title": "Results"
+          },
+          "has_external_write_permission": {
+            "type": "boolean",
+            "const": false,
+            "title": "Has External Write Permission"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope",
+          "model_version",
+          "synthetic",
+          "seed",
+          "flight_number",
+          "payload_kg",
+          "volume_m3",
+          "volumetric_kg_per_m3",
+          "shipments",
+          "results",
+          "has_external_write_permission"
+        ],
+        "title": "ProtectPlan",
+        "description": "Synthetic, stateless Protect sandbox result. Nothing is stored or sent."
+      },
+      "ProtectPolicyResult": {
+        "properties": {
+          "policy": {
+            "type": "string",
+            "enum": [
+              "CARGOPULSE_LOAD_OPTIMIZER",
+              "PRIORITY_FILL"
+            ],
+            "title": "Policy"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPTIMAL",
+              "FEASIBLE",
+              "TIME_LIMIT",
+              "INFEASIBLE",
+              "GREEDY_REFERENCE"
+            ],
+            "title": "Status"
+          },
+          "solve_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Solve Ms"
+          },
+          "loaded_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Loaded Count"
+          },
+          "offloaded_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offloaded Count"
+          },
+          "offloaded_priority_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offloaded Priority Count"
+          },
+          "weight_used_kg": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Weight Used Kg"
+          },
+          "volume_used_m3": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Volume Used M3"
+          },
+          "weight_utilization": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Weight Utilization"
+          },
+          "volume_utilization": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Volume Utilization"
+          },
+          "chargeable_carried_kg": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Chargeable Carried Kg"
+          },
+          "offloaded_weight_kg": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offloaded Weight Kg"
+          },
+          "independent_check": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL"
+            ],
+            "title": "Independent Check"
+          },
+          "check_findings": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "type": "array",
+            "title": "Check Findings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "policy",
+          "status",
+          "solve_ms",
+          "loaded_count",
+          "offloaded_count",
+          "offloaded_priority_count",
+          "weight_used_kg",
+          "volume_used_m3",
+          "weight_utilization",
+          "volume_utilization",
+          "chargeable_carried_kg",
+          "offloaded_weight_kg",
+          "independent_check",
+          "check_findings"
+        ],
+        "title": "ProtectPolicyResult"
+      },
+      "ProtectShipment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Id"
+          },
+          "service_class": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "PRIORITY",
+              "EXPRESS"
+            ],
+            "title": "Service Class"
+          },
+          "guaranteed": {
+            "type": "boolean",
+            "title": "Guaranteed"
+          },
+          "weight_kg": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Weight Kg"
+          },
+          "volume_m3": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Volume M3"
+          },
+          "density_kg_m3": {
+            "type": "number",
+            "maximum": 100000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Density Kg M3"
+          },
+          "chargeable_kg": {
+            "type": "integer",
+            "maximum": 10000000.0,
+            "minimum": 1.0,
+            "title": "Chargeable Kg"
+          },
+          "loaded_optimized": {
+            "type": "boolean",
+            "title": "Loaded Optimized"
+          },
+          "loaded_priority_fill": {
+            "type": "boolean",
+            "title": "Loaded Priority Fill"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "service_class",
+          "guaranteed",
+          "weight_kg",
+          "volume_m3",
+          "density_kg_m3",
+          "chargeable_kg",
+          "loaded_optimized",
+          "loaded_priority_fill"
+        ],
+        "title": "ProtectShipment",
+        "description": "One synthetic booked AWB in the Protect sandbox (aggregate mass/volume only)."
       },
       "Provenance": {
         "properties": {

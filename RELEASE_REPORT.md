@@ -1,5 +1,9 @@
 # CargoPulse release gate
 
+## PR integration candidate — 2026-11-14
+
+AWS region forwarding and the visual branch are integrated in this candidate. Dispatch displays unknown/error states conservatively; urgency samples handling/equipment deadlines and uses bounded replay computation. A versioned aggregate Protect sandbox is development-only, stateless and independently checked; it is not the full Protect planner. The consolidated hosted run for this exact candidate is required before integration approval. Prior image/source hashes below describe their dated checkpoints, not this new build. Public/commercial release remains BLOCKED.
+
 **Public L1 release: BLOCKED. Recover is implemented and running locally.
 The final image HIGH/CRITICAL gate now passes; public release remains unapproved.**
 
