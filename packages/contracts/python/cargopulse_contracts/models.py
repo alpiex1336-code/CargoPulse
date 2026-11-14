@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, DecimalException
 from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
@@ -21,7 +21,12 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_valida
 def _decimal(value: object) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, (str, Decimal)):
         raise ValueError("Measurements must be finite decimal strings, never binary floats")
-    d = Decimal(value)
+    try:
+        d = Decimal(value)
+    except DecimalException:
+        # Pydantic translates ValueError into a normal request validation error;
+        # a raw decimal exception would escape the HTTP validation boundary.
+        raise ValueError("Measurements must be valid finite decimal strings") from None
     if not d.is_finite() or d.as_tuple().exponent < -6:
         raise ValueError("Finite decimals with at most six decimal places are required")
     return d

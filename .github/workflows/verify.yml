@@ -37,10 +37,11 @@ jobs:
             -p 127.0.0.1:55432:5432 -e POSTGRES_USER=cargopulse -e POSTGRES_DB=postgres \
             -e POSTGRES_HOST_AUTH_METHOD=trust cargopulse-local-postgres:latest
           for attempt in $(seq 1 30); do
-            if docker exec cargopulse-test-postgres pg_isready -U cargopulse -d postgres; then break; fi
+            # The temporary initialization server has only a Unix socket.
+            if docker exec cargopulse-test-postgres pg_isready -h 127.0.0.1 -p 5432 -U cargopulse -d postgres; then break; fi
             sleep 1
           done
-          docker exec cargopulse-test-postgres pg_isready -U cargopulse -d postgres
+          docker exec cargopulse-test-postgres pg_isready -h 127.0.0.1 -p 5432 -U cargopulse -d postgres
           docker run -d --name cargopulse-test-redis -p 127.0.0.1:56379:6379 redis:8.2.11-alpine@sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041 redis-server --protected-mode no
           uv run python -c "import redis; assert redis.Redis(host='127.0.0.1',port=56379).ping()"
       - name: Lint, types, contracts and secret patterns
@@ -84,7 +85,13 @@ jobs:
           exit "$scan_status"
       - name: Preserve evidence and failure logs
         if: always()
-        run: docker compose logs --no-color --tail=250 > tmp/ci/compose.log
+        run: |
+          mkdir -p tmp/ci
+          if [ -f .env ]; then
+            docker compose logs --no-color --tail=250 > tmp/ci/compose.log
+          else
+            printf 'Application stack was not configured before the failure.\n' > tmp/ci/compose.log
+          fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
@@ -97,5 +104,11 @@ jobs:
       - name: Stop isolated services
         if: always()
         run: |
-          docker compose down
-          docker rm -f cargopulse-test-redis cargopulse-test-postgres
+          if [ -f .env ]; then
+            docker compose down
+          fi
+          for container in cargopulse-test-redis cargopulse-test-postgres; do
+            if docker container inspect "$container" > /dev/null 2>&1; then
+              docker rm -f "$container"
+            fi
+          done

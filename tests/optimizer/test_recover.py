@@ -273,10 +273,14 @@ def test_property_shared_resources_never_overrun(slots, handling):
 def test_stage2_timeout_budget_is_shared(weighted, monkeypatch):
     actual = solver._solve_stage
     budgets = []
+    # Account for a known stage duration independently of host clock resolution.
+    clock = [100.0]
+    monkeypatch.setattr(solver, "monotonic", lambda: clock[0])
 
     def capped(h, budget):
         budgets.append(budget)
         status, solution, info = actual(h, budget)
+        clock[0] += 0.25
         if len(budgets) == 2:
             return highspy.HighsModelStatus.kTimeLimit, solution, info
         return status, solution, info
@@ -285,7 +289,7 @@ def test_stage2_timeout_budget_is_shared(weighted, monkeypatch):
     p = run_solver(weighted, max_wall_seconds=2)
     assert p.solver.status == "TIME_LIMIT_WITH_FEASIBLE"
     assert p.independent_validation.status == "PASS"
-    assert 0 < budgets[1] < budgets[0] <= 2
+    assert budgets == pytest.approx([2, 1.75])
     assert p.solver.best_bound == 8
 
 
