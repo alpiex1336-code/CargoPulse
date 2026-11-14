@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:df8b5402-e996-4ef3-83cf-aee2f8b4c6ae",
+  "serialNumber": "urn:uuid:5cbfd5e3-45c3-4fc8-8ce0-17e4eb4e89ba",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-12T05:30:58+00:00",
+    "timestamp": "2026-11-13T05:47:22+00:00",
     "tools": {
       "components": [
         {
@@ -102,7 +102,7 @@
   },
   "components": [
     {
-      "bom-ref": "759bc32c-9fcf-4e09-9d9e-446ae3ce753f",
+      "bom-ref": "59d19df9-c830-4cfc-9c0e-30b5a02ce846",
       "type": "operating-system",
       "name": "debian",
       "version": "13.7",
@@ -3197,7 +3197,7 @@
   ],
   "dependencies": [
     {
-      "ref": "759bc32c-9fcf-4e09-9d9e-446ae3ce753f",
+      "ref": "59d19df9-c830-4cfc-9c0e-30b5a02ce846",
       "dependsOn": [
         "pkg:deb/debian/base-files@13.8%2Bdeb13u7?arch=arm64&distro=debian-13.7",
         "pkg:deb/debian/ca-certificates@20250419%2Bdeb13u1?arch=all&distro=debian-13.7",
@@ -3323,7 +3323,7 @@
     {
       "ref": "pkg:oci/cargopulse-api-remediation@sha256:9cf0c09fa13a647693567599f5451ca519cf2047efe104c0c753d4ef3693be34?arch=arm64&repository_url=index.docker.io%2Flibrary%2Fcargopulse-api-remediation",
       "dependsOn": [
-        "759bc32c-9fcf-4e09-9d9e-446ae3ce753f",
+        "59d19df9-c830-4cfc-9c0e-30b5a02ce846",
         "pkg:pypi/alembic@1.20.1",
         "pkg:pypi/annotated-doc@0.0.5",
         "pkg:pypi/annotated-types@0.8.0",

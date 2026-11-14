@@ -40,6 +40,13 @@ package changes are captured by the image-specific inventories/SBOMs.
   Recover cases use real services; eight session cases label their failure/TTL/
   event/provider-navigation injections; one checks actual Chrome CSP/referrer.
   `security-final/browser-main.txt` is the full output.
+- After saving source commit `97cc22cfe7f3cd3b2e560b3c02555b0dbce3d2f2`,
+  the lead repeated all263 Python cases from a clean exact Git worktree:
+  **263 passed,91.52s**, zero failure/error/skip and one upstream warning. Imports
+  resolved to that worktree and it stayed clean before/after. Existing locked
+  dependencies/isolated services were reused, not freshly installed. All31
+  runtime Python/45 web inputs/packaging hashes bind that commit to the same
+  deployed images. Raw evidence is in `security-final/clean-checkout`.
 - Actual API/web Docker builds succeeded. Final API source hashes match all31
   Python files, migrations/contracts/generator/bootstrap. Forty-five web build
   inputs and packaging hashes are recorded in `runtime-source-hashes.json`.
@@ -61,7 +68,7 @@ Exact final runtime identities:
 - PostgreSQL: `sha256:07b174247e8b27ee2c6e66c8edd418b3f1d3de6907c27634f3e8ffb12bb1e1d3`.
 - Redis: `sha256:fe9daae35cd4fd6ec22416aa4fe0cf6b3e36741e06ff45b9986253fe2a81c041`.
 
-Current lower package findings: API44 medium/19 low/14 unknown; web43 medium/19
+At the2026-11-12 scan, lower package findings: API44 medium/19 low/14 unknown; web43 medium/19
 low/9 unknown; PostgreSQL none; Redis1 medium. Totals are **88 medium,38 low,
 23 unknown**, not unique exploit paths or accepted risk. The refreshed database
 added eight unknown-severity package findings compared with the earlier snapshot;
@@ -128,3 +135,20 @@ L2/L3 backlog remain open, as do owner acceptance, real enterprise IdP, intended
 hosting/TLS/storage/encryption/egress, delivered alerts, cloud restore/load,
 hosted CI, legal/retention and release approval. Protect/external writes remain
 disabled. No GitHub push, public deployment, paid account or airline connection.
+
+## Evidence-only follow-up on2026-11-13
+
+The same immutable images were rescanned against refreshed Trivy data:
+four HIGH/CRITICAL gates passed again. Refreshed Python/npm package audits found
+zero known advisories in their scopes. Current lower package findings total
+103 medium,38 low,8 unknown (149 package findings); advisory reclassification
+does not represent a source fix or accepted risk. Earlier scan snapshots remain
+under `scan-20261111` and `scan-20261112`; the current full scans/SBOMs, DB metadata,
+exit results and reconciliation are in `security-final`.
+
+The 2026-11-12 clean Git worktree run remains263 passed/91.52s, with no errors,
+failures or skips and one upstream warning. Its import/source/image binding and
+clean-before/after status are preserved in `security-final/clean-checkout`.
+Application source has not changed since commit97cc22c; this follow-up changes
+only reports and evidence. Main login/readiness returned200 and no public-release
+or hosted-infrastructure acceptance was performed.
