@@ -55,7 +55,8 @@ Cookie and Set-Cookie. Mutations send the configured Origin and the `cp_csrf`
 cookie value as `X-CSRF-Token`. Commands also send Idempotency-Key; solve,
 supersession and decisions send the exact quoted ETag from the record. Session
 cookies are HttpOnly, revocable and secure outside development. GET `/auth/csrf`
-rotates the current session's token and returns `{ "csrf": "..." }`.
+returns the current session's stable token as `{ "csrf": "..." }`; it neither
+rotates that token nor renews the session.
 
 ## Production identity
 
@@ -72,22 +73,33 @@ IdP, hosted TLS, MFA enrollment or partner identity tenant has been accepted yet
 
 ## Imports and storage
 
-JSON validate/commit follows the frozen DTOs. Canonical snapshot content is hashed;
-source event versions must increase. New versions stale existing proposals before
+JSON validate/commit follows the frozen DTOs. Canonical snapshot content is hashed.
+Malformed decimal strings return validation errors rather than server errors in
+both JSON and CSV intake. Public field and OpenAPI schemas are unchanged.
+Source event versions must increase. New versions stale existing proposals before
 approval. Missing capacity or stale provenance quarantines imports. Immutable
 snapshots preserve explicit piece/AWB/ULD mapping. Raw artifacts are written under
-private tenant prefixes with content digests. Local development objects have mode
-0600 under a 0700 directory; S3 writes request AES256 server-side encryption.
+private tenant prefixes with content digests. On POSIX, local development objects
+have mode 0600 under a 0700 directory. These modes do not verify Windows ACLs;
+Windows tests report the POSIX permission check as skipped. S3 writes request
+AES256 server-side encryption.
 Bucket public-access blocking, IAM, retention, WORM, malware-scanning service and
 restore exercises remain deployment responsibilities, not verified local claims.
 No presigned public URL is issued by this runtime.
 
 POST `/imports/upload-csv` accepts multipart `file` (UTF-8 text/csv) and `metadata`
-(JSON snapshot excluding cargo_units). Headers match CargoUnit fields; nested
-pieces/serviceability/security cells contain JSON, booleans are `true`/`false`,
-optional null fields are empty. At most 1,200 rows and 8 MB total request body are
-accepted; formula-prefix cells are rejected. Malformed inputs return bounded
-row/schema diagnostics. JSON and CSV are parsed as data and never executed.
+(JSON snapshot excluding cargo_units). Headers must be unique, nonempty, exact
+CargoUnit field names and include all required fields. Nested
+pieces/serviceability/security cells contain JSON with unique keys, booleans are
+`true`/`false`, and optional null fields are empty. UTF-8 BOM and reordered columns
+are supported. At most 1,200 rows and 8 MB total request body are accepted; parsing
+stops at the first excess row. Formula prefixes (including full-width variants)
+and control characters inside CSV cells are rejected, including escaped controls
+after decoding nested JSON cells. Metadata cannot contain a
+second cargo_units manifest. Malformed inputs return bounded row/schema diagnostics
+without echoing uploaded values. JSON and CSV are parsed as data and never executed.
+Idempotency binds the exact uploaded bytes, including a BOM, as well as the
+canonical snapshot. Reusing a key for different bytes returns a conflict.
 
 ## Jobs, review and reports
 
@@ -116,8 +128,11 @@ synthetic and is not airline sign-off.
 
 GET `/reports/{plan_id}/export?format=json|csv|pdf` checks the same tenant/role as
 plan reads, records an export event and streams a private attachment. JSON includes
-source provenance; CSV neutralizes formula cells and includes metric denominators,
-UTC windows and method; PDF is a plain paginated text report with synthetic labels,
+source provenance; CSV quotes every cell, prefixes formula-leading text with an
+apostrophe, visibly escapes control characters, and includes metric denominators,
+UTC windows and method. JSON is the lossless evidence format; report CSV is a
+presentation format. Subsequent spreadsheet edits/save/reopen behavior is not
+verified. PDF is a plain paginated text report with synthetic labels,
 source/policy hashes and metric metadata. The PDF generator has structural tests;
 publication typography and independent rendered visual QA are not claimed.
 
@@ -142,12 +157,13 @@ only a fast test adapter and provides no RLS/trigger/concurrency release evidenc
 ```sh
 PYTHONPATH=packages/contracts/python:services/api:services/worker:. \
   .venv/bin/python -m pytest tests/backend tests/contracts -q
-BACKEND_TEST_DATABASE_URL=postgresql+psycopg://cargopulse_app@localhost:55432/cargopulse_backend_test \
+BACKEND_TEST_DATABASE_URL=postgresql+psycopg://cargopulse_app@127.0.0.1:55432/cargopulse_backend_test \
   .venv/bin/python -m pytest tests/backend -q
 ```
 
-The PostgreSQL suite refuses a URL without `backend_test` and truncates only that
-explicitly isolated database. Migrate it first with schema-owner permissions and
+The PostgreSQL suite requires the exact `cargopulse_backend_test` database,
+`cargopulse_app` user, loopback `127.0.0.1:55432`, and no password/query overrides.
+It truncates only that explicitly isolated database. Migrate it first with schema-owner permissions and
 grant the non-owner app role as above. Never point it at a shared/deployed database.
 
 ## Container builds

@@ -2,8 +2,10 @@
 
 import json
 import logging
+from types import SimpleNamespace
 
 import pytest
+from cargopulse_api import observability
 from cargopulse_api.config import Settings
 from cargopulse_api.main import create_app
 from cargopulse_api.observability import (
@@ -44,7 +46,11 @@ def test_endpoint_validation(endpoint, environment, valid):
             settings.validate()
 
 
-def test_real_spans_redact_errors_attributes_and_baggage(caplog):
+def test_real_spans_redact_errors_attributes_and_baggage(caplog, monkeypatch):
+    # Python 3.12's Windows monotonic clock can tick only every 15.625 ms.
+    # Verify duration accounting without requiring this fast block to span a tick.
+    clock = iter([100.0, 100.25])
+    monkeypatch.setattr(observability, "time", SimpleNamespace(monotonic=clock.__next__))
     exporter, reader = InMemorySpanExporter(), InMemoryMetricReader()
     runtime = Telemetry(
         Settings(environment="development"),
@@ -100,7 +106,7 @@ def test_real_spans_redact_errors_attributes_and_baggage(caplog):
     }
     assert metric["cargopulse.failures"].data.data_points[0].value == 1
     histogram = metric["cargopulse.operation.duration"].data.data_points[0]
-    assert histogram.count == 1 and histogram.sum > 0
+    assert histogram.count == 1 and histogram.sum == 0.25
     runtime.shutdown()
 
 

@@ -1,6 +1,6 @@
 """Real synthetic-only CargoPulse API. No external operational write routes exist."""
 
-import csv
+import hashlib
 import io
 import json
 import logging
@@ -36,13 +36,14 @@ from fastapi import Depends, FastAPI, File, Form, Header, Query, Request, Respon
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from opentelemetry.trace import SpanKind
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import domain as d
 from .config import Settings
+from .controlled_csv import ControlledCSVError, SpreadsheetCSVWriter, parse_controlled_csv
 from .db import DEV_IDENTITIES, aware, configure, scope, seed_development, utcnow
 from .observability import (
     Telemetry,
@@ -59,7 +60,6 @@ from .security import (
     create_session,
     csrf_cookie,
     csrf_guard,
-    digest,
     existing_csrf,
     oidc_callback,
     oidc_login,
@@ -492,33 +492,10 @@ def create_app(settings: Settings | None = None):
         if len(raw) > config.max_body_bytes:
             raise AppError(413, "PAYLOAD_TOO_LARGE", "CSV exceeds upload limit")
         try:
-            text_data = raw.decode("utf-8-sig")
-            rows = list(csv.DictReader(io.StringIO(text_data), strict=True))
-            if not 1 <= len(rows) <= 1200:
-                raise ValueError("CSV requires 1-1200 ULD rows")
-            units = []
-            for line, row in enumerate(rows, 2):
-                if any(k is None or v is None for k, v in row.items()):
-                    raise ValueError(f"row {line}: column mismatch")
-                unit = {}
-                for key, value in row.items():
-                    if value.lstrip().startswith(("=", "+", "-", "@")):
-                        raise ValueError(f"row {line}: unsafe formula prefix")
-                    if key in ("pieces", "serviceability", "security"):
-                        unit[key] = json.loads(value)
-                    elif key in ("requires_cold_chain", "atomic_whole_uld"):
-                        if value not in ("true", "false"):
-                            raise ValueError(f"row {line}: explicit boolean required")
-                        unit[key] = value == "true"
-                    elif value != "":
-                        unit[key] = value
-                units.append(unit)
-            value = json.loads(metadata)
-            value["cargo_units"] = units
-            snapshot = ScenarioSnapshot.model_validate(value)
-        except (ValueError, UnicodeError, csv.Error, ValidationError, TypeError) as exc:
+            snapshot = parse_controlled_csv(raw, metadata)
+        except ControlledCSVError as exc:
             raise AppError(
-                422, "INVALID_CSV", "Controlled CSV failed validation: " + str(exc)[:500]
+                422, "INVALID_CSV", "Controlled CSV failed validation: " + str(exc)
             ) from None
         return command(
             db,
@@ -526,7 +503,7 @@ def create_app(settings: Settings | None = None):
             p,
             idempotency_key,
             "imports.upload_csv",
-            {"snapshot_hash": canonical_hash(snapshot), "raw_hash": digest(text_data)},
+            {"snapshot_hash": canonical_hash(snapshot), "raw_hash": hashlib.sha256(raw).hexdigest()},
             202,
             lambda: d.validate_import(db, request, p, snapshot, raw),
         )
@@ -922,18 +899,7 @@ def create_app(settings: Settings | None = None):
             return JSONResponse(data, headers=headers)
         if format == "csv":
             buffer = io.StringIO()
-            raw_writer = csv.writer(buffer)
-
-            class SafeWriter:
-                def writerow(self, values):
-                    raw_writer.writerow(
-                        [
-                            "'" + str(v) if str(v).lstrip().startswith(("=", "+", "-", "@")) else v
-                            for v in values
-                        ]
-                    )
-
-            writer = SafeWriter()
+            writer = SpreadsheetCSVWriter(buffer)
             writer.writerow(
                 ["SYNTHETIC", "TEAM_SYNTHETIC_UNVERIFIED", "No external write permission"]
             )
@@ -956,14 +922,7 @@ def create_app(settings: Settings | None = None):
                     row["weighted_delay_hours"],
                     data["state"],
                 ]
-                writer.writerow(
-                    [
-                        "'" + value
-                        if str(value).lstrip().startswith(("=", "+", "-", "@"))
-                        else value
-                        for value in values
-                    ]
-                )
+                writer.writerow(values)
             writer.writerow([])
             writer.writerow(["plan_hash", plan.plan_hash, "plan_state", plan.state])
             metric_fields = list(plan.plan.metrics[0].model_dump(mode="json"))
