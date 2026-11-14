@@ -2,3 +2,6 @@
 *.png binary
 *.csv text eol=lf
 docs/security/ASVS-5.0.0-source.csv -text -whitespace
+
+# Keep actual failing test outputs byte-preserved.
+docs/evidence/*-baseline.txt -whitespace

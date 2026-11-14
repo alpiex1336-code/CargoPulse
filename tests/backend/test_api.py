@@ -324,3 +324,38 @@ def test_reauthentication_rotates_and_revokes_the_presented_cookie(client, next_
     assert client.get("/api/v1/me").json()["subject"] == next_identity
     assert client.get("/api/v1/me", headers={"Cookie": "cp_session=" + old}).status_code == 401
     assert client.get("/api/v1/me").status_code == 200
+
+
+def test_reachable_but_unmigrated_database_is_not_ready(tmp_path):
+    from cargopulse_api.main import create_app
+    from fastapi.testclient import TestClient
+
+    settings = Settings(
+        environment="development",
+        development_auth=False,
+        database_url="sqlite:///:memory:",
+        auto_create=False,
+        object_root=str(tmp_path),
+        redis_url="redis://127.0.0.1:56379/0",
+    )
+    with TestClient(create_app(settings)) as c:
+        result = c.get("/api/v1/health/ready")
+        assert result.status_code == 503
+        assert result.json()["dependencies"]["database"] == "unavailable"
+        assert c.get("/api/v1/health/live").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"development_auth": False},
+        {"environment": "production", "development_auth": False},
+    ],
+)
+def test_development_sessions_stop_working_when_adapter_is_disabled(client, changes):
+    from dataclasses import replace
+
+    login(client)
+    assert client.get("/api/v1/me").status_code == 200
+    client.app.state.settings = replace(client.app.state.settings, **changes)
+    assert client.get("/api/v1/me").status_code == 401

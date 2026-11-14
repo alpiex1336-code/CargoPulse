@@ -1403,3 +1403,19 @@ footer div {
   justify-content: flex-end;
   margin: -6px 0 27px;
 }
+
+.public-notice {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px clamp(20px, 5vw, 64px);
+}
+.public-notice > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 40px;
+}
+.public-notice main { padding: 0; }
+.public-notice footer { margin: 32px 0 0; }
+.legal-links a { text-decoration: underline; text-underline-offset: 4px; }

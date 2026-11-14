@@ -30,6 +30,8 @@ CREATE ROLE cargopulse_app LOGIN NOSUPERUSER NOBYPASSRLS;
 GRANT USAGE ON SCHEMA public TO cargopulse_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO cargopulse_app;
 REVOKE UPDATE, DELETE ON snapshots, plan_decisions, audit_events FROM cargopulse_app;
+REVOKE INSERT, UPDATE, DELETE ON tenants, identities FROM cargopulse_app;
+REVOKE ALL ON alembic_version FROM cargopulse_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO cargopulse_app;
 ```
 
@@ -147,3 +149,11 @@ BACKEND_TEST_DATABASE_URL=postgresql+psycopg://cargopulse_app@localhost:55432/ca
 The PostgreSQL suite refuses a URL without `backend_test` and truncates only that
 explicitly isolated database. Migrate it first with schema-owner permissions and
 grant the non-owner app role as above. Never point it at a shared/deployed database.
+
+## Container builds
+
+The canonical hash-locked API/worker build is `infra/Dockerfile.api`, invoked by
+root `compose.yaml`. There is no separate service-local Docker build. Production
+configuration and bootstrap/grants are documented in
+`docs/PRODUCTION_DEPLOYMENT.md`; the development Compose bootstrap is not a
+production provisioning command.

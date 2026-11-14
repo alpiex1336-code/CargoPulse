@@ -57,13 +57,16 @@ test("real service: import, solve, review and record an in-app decision", async 
     .getByRole("button", { name: /^Create scenario/ })
     .click();
   await expect(page).toHaveURL(/\/operations\/[a-f0-9-]+$/);
-  await page.getByRole("tab", { name: "Candidate paths", exact: true }).click();
+  await page.getByRole("tab", { name: "Overview", exact: true }).press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Candidate paths", exact: true })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Candidate paths", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(
     page.getByRole("heading", { name: "Eligible paths", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("tab", { name: "Routes & cutoffs", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Candidate paths", exact: true }).press("End");
+  await expect(page.getByRole("tab", { name: "Source & policy", exact: true })).toBeFocused();
+  await page.getByRole("tab", { name: "Source & policy", exact: true }).press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Routes & cutoffs", exact: true })).toBeFocused();
   await expect(
     page.getByRole("heading", {
       name: "Urgency / cost of waiting",
@@ -157,4 +160,43 @@ test("real service: authenticated workspace fits supported viewports", async ({ 
     await checkAccessibility(page);
     await capture(page, `recover-operations-${width}`);
   }
+});
+
+
+test("real service: keyboard skip link, focus order and text filter are usable", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Evaluation role").selectOption("manager");
+  await page.getByRole("button", { name: "Enter evaluation workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Recovery desk", exact: true })).toBeVisible();
+  await page.goto("/operations");
+  await expect(page.getByRole("button", { name: "Load synthetic fixture" })).toBeEnabled();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Refresh queue" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Search loaded incidents")).toBeFocused();
+  await page.keyboard.type("keyboard-filter-no-matching-event");
+  await expect(page.getByLabel("Search loaded incidents")).toHaveValue("keyboard-filter-no-matching-event");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("combobox", { name: /^State/ })).toBeFocused();
+  // Native macOS select popups are outside Playwright keyboard control.
+  // Functional selection uses the documented selectOption API; keyboard focus is checked above.
+  await page.getByRole("combobox", { name: /^State/ }).selectOption("NEEDS_VERIFICATION");
+  await expect(page.getByRole("combobox", { name: /^State/ })).toHaveValue("NEEDS_VERIFICATION");
+});
+
+
+test("real service: evaluation notices are readable before sign-in", async ({ page }) => {
+  for (const [route, title] of [["/privacy", "Privacy & data handling"], ["/terms", "Terms of evaluation"]]) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await expect(page.getByText("SYNTHETIC / NOT CONNECTED", { exact: true })).toBeVisible();
+    await checkAccessibility(page);
+  }
+  expect((await page.request.get("/api/v1/events")).status()).toBe(401);
+  await page.getByRole("link", { name: "Back to sign-in", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });

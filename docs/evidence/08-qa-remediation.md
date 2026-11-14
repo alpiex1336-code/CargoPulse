@@ -47,3 +47,25 @@ The review subagent stopped after its delivered evidence when the platform flagg
 the subsequent resource-test turn as a possible cybersecurity risk. The delivered
 findings remain valid; the lead continues functional regression tests directly.
 This is not a completed external penetration assessment or a blanket L1 sign-off.
+
+
+Final lead additions:
+
+- CP-QA-006 (third-layer independent math review): a later candidate query could
+  admit evidence observed after the immutable snapshot as-of. Candidate enumeration
+  now requires proof observation and source provenance no later than snapshot time,
+  matching the independent verifier. The later-query reproduction now passes.
+- CP-QA-007 (lead configuration-transition reproduction): issued development
+  sessions remained usable after the adapter was disabled or the application
+  environment changed. Authentication now rejects those sessions immediately.
+  Two original failing cases are preserved in development-session-baseline.txt.
+- Readiness now fails on a reachable but unmigrated database; an empty-schema
+  regression passes. The error path rolls back failed PostgreSQL transactions.
+- Keyboard skip navigation now focuses the main landmark before sequential focus
+  continues. A genuine failing browser reproduction was retained and corrected.
+  Native macOS select-popup keyboard automation is outside Playwright control;
+  focus/text/custom-tab keys are tested directly and native selection uses the
+  documented selectOption API. This is not a full assistive-technology audit.
+
+The final combined counts and actual outputs are in TEST_REPORT.md; the earlier
+122-test/90-archive results above retain their original historical scope.
