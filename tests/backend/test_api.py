@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import os
 from datetime import timedelta
 from uuid import uuid4
 
@@ -299,7 +300,21 @@ def test_controlled_csv_positive_preview_and_private_object(client):
     with client.app.state.factory() as db:
         row = db.scalar(select(ImportBatch))
         artifact = Path(client.app.state.settings.object_root) / row.object_key
-        assert artifact.is_file() and artifact.stat().st_mode & 0o777 == 0o600
+        assert artifact.is_file()
+        assert client.app.state.objects.verify(row.tenant_id, row.object_key)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX owner-only modes are not Windows ACL evidence")
+def test_private_objects_use_posix_owner_only_permissions(tmp_path):
+    from cargopulse_api.db import TENANT_A
+    from cargopulse_api.storage import PrivateObjects
+
+    objects = PrivateObjects(Settings(object_root=str(tmp_path / "objects")))
+    key = objects.put(TENANT_A, b"synthetic-private-object")
+    artifact = objects.root / key
+    assert objects.root.stat().st_mode & 0o777 == 0o700
+    assert artifact.parent.stat().st_mode & 0o777 == 0o700
+    assert artifact.stat().st_mode & 0o777 == 0o600
 
 
 def test_unknown_arc_is_visible_without_blocking_other_candidates(client):
