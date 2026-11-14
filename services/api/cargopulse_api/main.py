@@ -1,0 +1,614 @@
+"""Real synthetic-only CargoPulse API. No external operational write routes exist."""
+import csv
+import io
+import json
+import logging
+import secrets
+import time
+from contextlib import asynccontextmanager
+from uuid import UUID, uuid4
+
+from cargopulse_contracts import (
+    AuditPage,
+    CandidateSet,
+    CreateScenario,
+    DecisionReceipt,
+    DecisionRequest,
+    Health,
+    ImportRecord,
+    ImportRequest,
+    JobRecord,
+    MetricsPage,
+    PlanList,
+    PlanRecord,
+    PolicyPage,
+    Principal,
+    Problem,
+    RuleSet,
+    ScenarioPage,
+    ScenarioRecord,
+    ScenarioSnapshot,
+    SnapshotReceipt,
+    SolveRequest,
+    UrgencyPoint,
+    canonical_hash,
+)
+from fastapi import Depends, FastAPI, File, Form, Header, Query, Request, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError, OperationalError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import domain as d
+from .config import Settings
+from .db import DEV_IDENTITIES, configure, scope, seed_development, utcnow
+from .security import (
+    AppError,
+    audit,
+    authenticate,
+    create_session,
+    csrf_guard,
+    digest,
+    oidc_callback,
+    oidc_login,
+    require,
+)
+from .storage import PrivateObjects
+from .tables import (
+    AuditRow,
+    DecisionRow,
+    Identity,
+    ImportBatch,
+    JobRow,
+    PlanRow,
+    PolicyRow,
+    ScenarioRow,
+)
+
+logger = logging.getLogger("cargopulse.api")
+ERRORS = {code: {"model": Problem} for code in (400, 401, 403, 404, 409, 422, 429, 503)}
+
+
+class DevelopmentLogin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    identity_id: str = Field(min_length=1, max_length=30)
+
+
+class CsrfToken(BaseModel):
+    csrf: str
+
+
+class PolicyDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    policy: RuleSet
+
+
+class PolicyRecord(BaseModel):
+    id: UUID
+    state: str
+    policy_hash: str
+    policy: RuleSet
+    authored_by: str
+    reviewed_by: str | None
+
+
+def database(request: Request):
+    with request.app.state.factory() as db:
+        request.state.db = db
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+
+
+def principal(request: Request, db=Depends(database, scope="function")):
+    p = authenticate(request, db)
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        csrf_guard(request, request.state.session)
+    return p
+
+
+def read_principal(p=Depends(principal)):
+    require(p, "controller", "load_analyst", "manager", "auditor", "data_steward", "tenant_admin")
+    return p
+
+
+def tenant(p):
+    return str(p.tenant_id)
+
+
+def command(db, request, p, key, op, body, status, fn):
+    return d.idempotent(db, request, p, key, op, body, status, fn)
+
+
+def create_app(settings: Settings | None = None):
+    config = settings or Settings.from_env()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        config.validate()
+        engine, factory = configure(config)
+        app.state.engine, app.state.factory = engine, factory
+        app.state.objects = PrivateObjects(config)
+        if config.development_auth:
+            seed_development(factory)
+        yield
+        engine.dispose()
+
+    app = FastAPI(title="CargoPulse API", version="1.0.0", lifespan=lifespan)
+    app.state.settings = config
+
+    @app.middleware("http")
+    async def boundaries(request, call_next):
+        request.state.correlation_id = str(uuid4())
+        started = time.monotonic()
+        length = request.headers.get("content-length")
+        if length and (not length.isdigit() or int(length) > config.max_body_bytes):
+            return problem_response(request, 413, "PAYLOAD_TOO_LARGE", "Request body exceeds the bounded limit")
+        # Count streamed chunks as well; Content-Length is not a trust boundary.
+        received = 0
+        original_receive = request._receive
+
+        async def bounded_receive():
+            nonlocal received
+            message = await original_receive()
+            received += len(message.get("body", b""))
+            if received > config.max_body_bytes:
+                raise AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds the bounded limit")
+            return message
+
+        request._receive = bounded_receive
+        response = await call_next(request)
+        response.headers["X-Correlation-ID"] = request.state.correlation_id
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        logger.info(json.dumps({"event": "http", "method": request.method,
+            "route": request.scope.get("route").path if request.scope.get("route") else "unmatched",
+            "status": response.status_code, "elapsed_ms": round((time.monotonic() - started) * 1000, 2),
+            "correlation_id": request.state.correlation_id}))
+        return response
+
+    def problem_response(request, status, code, detail, issues=None):
+        return JSONResponse(Problem(type=f"urn:cargopulse:problem:{code.lower()}", title=code,
+            status=status, detail=detail, code=code, correlation_id=request.state.correlation_id,
+            quality_issues=issues or []).model_dump(mode="json"), status_code=status,
+            media_type="application/problem+json")
+
+    @app.exception_handler(AppError)
+    async def app_error(request, error):
+        db = getattr(request.state, "db", None)
+        if db:
+            db.rollback()
+        p = getattr(request.state, "principal", None)
+        if p:
+            # Independent transaction makes denial survive the rejected command rollback.
+            with app.state.factory.begin() as deny:
+                audit(deny, tenant(p), p.subject, request.method + " " +
+                      (request.scope.get("route").path if request.scope.get("route") else "unknown"),
+                      error.resource, "DENIED", request.state.correlation_id, error.code)
+        return problem_response(request, error.status, error.code, error.detail, error.issues)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, error):
+        details = "; ".join(".".join(str(x) for x in e["loc"]) + ": " + e["type"]
+                            for e in error.errors()[:20])
+        return await app_error(request, AppError(422, "INVALID_REQUEST", details))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request, error):
+        return await app_error(request, AppError(error.status_code, "HTTP_ERROR", "Request could not be processed"))
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request, error):
+        logger.error("request_failed correlation_id=%s exception_type=%s",
+                     request.state.correlation_id, type(error).__name__)
+        return problem_response(request, 500, "INTERNAL_ERROR", "Unexpected server failure")
+
+    @app.exception_handler(IntegrityError)
+    async def integrity_error(request, error):
+        return await app_error(request, AppError(409, "VERSION_CONFLICT", "Concurrent command or immutable record conflict"))
+
+    @app.exception_handler(OperationalError)
+    async def operational_error(request, error):
+        return problem_response(request, 503, "DEPENDENCY_NOT_READY", "Database is unavailable")
+
+    def route(method, path, model=None, status=200):
+        return app.api_route("/api/v1" + path, methods=[method], response_model=model,
+                             status_code=status, responses=ERRORS)
+
+    @route("POST", "/auth/development", Principal)
+    def development(body: DevelopmentLogin, request: Request, response: Response, db=Depends(database, scope="function")):
+        if not config.development_auth or config.environment != "development":
+            raise AppError(404, "NOT_FOUND", "Development identity adapter is disabled")
+        if request.headers.get("origin") != config.app_base_url:
+            raise AppError(403, "ORIGIN_REJECTED", "Development login requires the configured Origin")
+        if body.identity_id not in DEV_IDENTITIES:
+            raise AppError(403, "FORBIDDEN", "Unknown fixed development identity")
+        tid = DEV_IDENTITIES[body.identity_id][0]
+        scope(db, tid)
+        identity = d.get(db, Identity, body.identity_id, tid)
+        if not identity.enabled:
+            raise AppError(403, "FORBIDDEN", "Identity is disabled")
+        p = create_session(db, identity, "development", response, config)
+        audit(db, tid, p.subject, "auth.development", identity.id, "SUCCESS", request.state.correlation_id)
+        return p
+
+    @route("GET", "/auth/csrf", CsrfToken)
+    def csrf(request: Request, response: Response, db=Depends(database, scope="function"), p=Depends(principal)):
+        value = secrets.token_urlsafe(32)
+        request.state.session.csrf_hash = digest(value)
+        response.set_cookie("cp_csrf", value, secure=config.environment != "development",
+                            samesite="strict", httponly=False, path="/", max_age=config.session_seconds)
+        return {"csrf": value}
+
+    @route("GET", "/auth/login")
+    def login(request: Request, db=Depends(database, scope="function")):
+        return oidc_login(request, db)
+
+    @route("GET", "/auth/callback")
+    def callback(request: Request, code: str, state: str, db=Depends(database, scope="function")):
+        return oidc_callback(request, db, code, state)
+
+    @route("POST", "/auth/logout")
+    def logout(request: Request, response: Response, db=Depends(database, scope="function"), p=Depends(principal)):
+        db.delete(request.state.session)
+        response.delete_cookie("cp_session", path="/")
+        response.delete_cookie("cp_csrf", path="/")
+        audit(db, tenant(p), p.subject, "auth.logout", "session", "SUCCESS", request.state.correlation_id)
+        return {"revoked": True}
+
+    @route("GET", "/me", Principal)
+    def me(p=Depends(principal)):
+        return p
+
+    @route("GET", "/fixtures/recover", ScenarioSnapshot)
+    def fixture(p=Depends(read_principal)):
+        from packages.domain_fixtures.generator import make_snapshot
+        return make_snapshot(140, tenant_id=p.tenant_id)
+
+    @route("POST", "/imports/validate", ImportRecord, 202)
+    def import_validate(body: ImportRequest, request: Request,
+                        idempotency_key: str = Header(alias="Idempotency-Key"),
+                        db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "data_steward", "manager")
+        return command(db, request, p, idempotency_key, "imports.validate", body.model_dump(mode="json"),
+            202, lambda: d.validate_import(db, request, p, body.snapshot))
+
+    @route("GET", "/imports/{id}", ImportRecord)
+    def import_get(id: UUID, db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "data_steward", "manager")
+        return d.import_wire(d.get(db, ImportBatch, id, tenant(p)))
+
+    @route("POST", "/imports/{id}/commit", SnapshotReceipt, 201)
+    def import_commit(id: UUID, request: Request,
+                      idempotency_key: str = Header(alias="Idempotency-Key"),
+                      db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "data_steward", "manager")
+        return command(db, request, p, idempotency_key, f"imports.{id}.commit", {}, 201,
+                       lambda: d.commit_import(db, id, tenant(p)))
+
+    @route("POST", "/imports/upload-csv", ImportRecord, 202)
+    def upload_csv(request: Request, file: UploadFile = File(...), metadata: str = Form(...),
+                   idempotency_key: str = Header(alias="Idempotency-Key"),
+                   db=Depends(database, scope="function"), p=Depends(principal)):
+        """Controlled ULD CSV: metadata is a full snapshot excluding cargo_units; nested cells are JSON."""
+        require(p, "data_steward", "manager")
+        if file.content_type not in ("text/csv", "application/csv"):
+            raise AppError(422, "INVALID_CSV", "Only UTF-8 controlled CSV is accepted")
+        raw = file.file.read(config.max_body_bytes + 1)
+        if len(raw) > config.max_body_bytes:
+            raise AppError(413, "PAYLOAD_TOO_LARGE", "CSV exceeds upload limit")
+        try:
+            text_data = raw.decode("utf-8-sig")
+            rows = list(csv.DictReader(io.StringIO(text_data), strict=True))
+            if not 1 <= len(rows) <= 1200:
+                raise ValueError("CSV requires 1-1200 ULD rows")
+            units = []
+            for line, row in enumerate(rows, 2):
+                if any(k is None or v is None for k, v in row.items()):
+                    raise ValueError(f"row {line}: column mismatch")
+                unit = {}
+                for key, value in row.items():
+                    if value.lstrip().startswith(("=", "+", "-", "@")):
+                        raise ValueError(f"row {line}: unsafe formula prefix")
+                    if key in ("pieces", "serviceability", "security"):
+                        unit[key] = json.loads(value)
+                    elif key in ("requires_cold_chain", "atomic_whole_uld"):
+                        if value not in ("true", "false"):
+                            raise ValueError(f"row {line}: explicit boolean required")
+                        unit[key] = value == "true"
+                    elif value != "":
+                        unit[key] = value
+                units.append(unit)
+            value = json.loads(metadata)
+            value["cargo_units"] = units
+            snapshot = ScenarioSnapshot.model_validate(value)
+        except (ValueError, UnicodeError, csv.Error, ValidationError, TypeError) as exc:
+            raise AppError(422, "INVALID_CSV", "Controlled CSV failed validation: " + str(exc)[:500]) from None
+        return command(db, request, p, idempotency_key, "imports.upload_csv",
+            {"snapshot_hash": canonical_hash(snapshot), "raw_hash": digest(text_data)}, 202,
+            lambda: d.validate_import(db, request, p, snapshot, raw))
+
+    @route("GET", "/events", ScenarioPage)
+    def events(limit: int = Query(50, ge=1, le=100), cursor: str | None = None,
+               db=Depends(database, scope="function"), p=Depends(read_principal)):
+        stmt = select(ScenarioRow).where(ScenarioRow.tenant_id == tenant(p))
+        if cursor:
+            stmt = stmt.where(ScenarioRow.id > cursor)
+        rows = list(db.scalars(stmt.order_by(ScenarioRow.id).limit(limit + 1)))
+        return ScenarioPage(items=[d.scenario_wire(db, row) for row in rows[:limit]],
+                            next_cursor=rows[limit - 1].id if len(rows) > limit else None)
+
+    @route("POST", "/scenarios", ScenarioRecord, 201)
+    def scenario_create(body: CreateScenario, request: Request,
+                        idempotency_key: str = Header(alias="Idempotency-Key"),
+                        db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "controller", "manager")
+        return command(db, request, p, idempotency_key, "scenarios.create", body.model_dump(mode="json"),
+                       201, lambda: d.create_scenario(db, tenant(p), body))
+
+    @route("GET", "/scenarios/{id}", ScenarioRecord)
+    def scenario_get(id: UUID, response: Response, db=Depends(database, scope="function"), p=Depends(read_principal)):
+        result = d.scenario_wire(db, d.get(db, ScenarioRow, id, tenant(p)))
+        response.headers["ETag"] = result.etag
+        return result
+
+    @route("GET", "/scenarios/{id}/candidates", CandidateSet)
+    def candidates(id: UUID, db=Depends(database, scope="function"), p=Depends(read_principal)):
+        snapshot = d.snapshot_for(db, d.get(db, ScenarioRow, id, tenant(p)))
+        return d.solver().build_feasible_paths(snapshot, decision_time=utcnow())
+
+    @route("GET", "/scenarios/{id}/urgency", list[UrgencyPoint])
+    def urgency(id: UUID, db=Depends(database, scope="function"), p=Depends(read_principal)):
+        from datetime import timedelta
+        require(p, "controller", "load_analyst", "manager")
+        snapshot = d.snapshot_for(db, d.get(db, ScenarioRow, id, tenant(p)))
+        times = sorted({snapshot.as_of, *[f.cutoff_at + timedelta(microseconds=1)
+                       for f in snapshot.flights if f.cutoff_at >= snapshot.as_of]})
+        return d.solver().compute_urgency_delta(snapshot, decision_times=times)
+
+    @route("POST", "/scenarios/{id}/supersede", ScenarioRecord, 201)
+    def supersede(id: UUID, body: CreateScenario, request: Request,
+                  idempotency_key: str = Header(alias="Idempotency-Key"),
+                  if_match: str = Header(alias="If-Match"), db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "controller", "manager")
+        def execute():
+            parent = d.get(db, ScenarioRow, id, tenant(p), True)
+            if d.scenario_wire(db, parent).etag != if_match:
+                raise AppError(409, "VERSION_CONFLICT", "Scenario ETag is stale", id)
+            return d.create_scenario(db, tenant(p), body, parent)
+        return command(db, request, p, idempotency_key, f"scenarios.{id}.supersede",
+                       body.model_dump(mode="json"), 201, execute)
+
+    @route("POST", "/scenarios/{id}/solve", JobRecord, 202)
+    def solve(id: UUID, body: SolveRequest, request: Request,
+              idempotency_key: str = Header(alias="Idempotency-Key"),
+              if_match: str = Header(alias="If-Match"), db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "controller", "manager")
+        return command(db, request, p, idempotency_key, f"scenarios.{id}.solve",
+                       body.model_dump(mode="json"), 202,
+                       lambda: d.queue_solve(db, tenant(p), id, body, if_match, p.subject))
+
+    @route("GET", "/jobs/{id}", JobRecord)
+    def job_get(id: UUID, db=Depends(database, scope="function"), p=Depends(read_principal)):
+        return d.job_wire(d.get(db, JobRow, id, tenant(p)))
+
+    @route("GET", "/plans/{id}", PlanRecord)
+    def plan_get(id: UUID, response: Response, db=Depends(database, scope="function"), p=Depends(read_principal)):
+        result = d.plan_wire(db, d.get(db, PlanRow, id, tenant(p)))
+        response.headers["ETag"] = result.etag
+        return result
+
+    @route("GET", "/plans/{id}/alternatives", PlanList)
+    def alternatives(id: UUID, db=Depends(database, scope="function"), p=Depends(read_principal)):
+        plan = d.get(db, PlanRow, id, tenant(p))
+        rows = db.scalars(select(PlanRow).where(PlanRow.tenant_id == tenant(p),
+            PlanRow.job_id == plan.job_id, PlanRow.id != plan.id).order_by(PlanRow.policy_name))
+        return PlanList(items=[d.plan_wire(db, row) for row in rows])
+
+    @route("POST", "/plans/{id}/decisions", DecisionReceipt, 201)
+    def decision(id: UUID, body: DecisionRequest, request: Request,
+                 idempotency_key: str = Header(alias="Idempotency-Key"),
+                 if_match: str = Header(alias="If-Match"), db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "controller", "manager")
+        def execute():
+            plan = d.get(db, PlanRow, id, tenant(p), True)
+            scenario = d.get(db, ScenarioRow, plan.scenario_id, tenant(p), True)
+            if f'"plan-{plan.id}-{plan.plan_hash}"' != if_match:
+                raise AppError(409, "VERSION_CONFLICT", "Plan ETag is stale", id)
+            if (body.expected_snapshot_hash != scenario.snapshot_hash or body.expected_plan_hash != plan.plan_hash):
+                raise AppError(409, "STALE_PLAN", "Decision hashes differ from current immutable inputs", id)
+            if (not scenario.current or scenario.latest_plan_id != plan.id or plan.state != "PROPOSED"):
+                raise AppError(409, "STALE_PLAN", "Plan is stale or already decided", id)
+            if body.action == "APPROVE_IN_APP":
+                blockers = d.plan_blockers(db, plan)
+                if blockers:
+                    raise AppError(409, "STALE_PLAN", ", ".join(blockers), id)
+            action_state = {"APPROVE_IN_APP": "APPROVED", "REJECT": "REJECTED", "ESCALATE": "ESCALATED"}
+            receipt = DecisionReceipt(id=uuid4(), plan_id=plan.id, action=body.action,
+                actor=p.subject, reason_code=body.reason_code, recorded_at=utcnow(),
+                snapshot_hash=scenario.snapshot_hash, plan_hash=plan.plan_hash)
+            db.add(DecisionRow(id=str(receipt.id), tenant_id=tenant(p), plan_id=plan.id,
+                scenario_id=scenario.id, payload={**receipt.model_dump(mode="json"),
+                "comment": body.comment}, recorded_at=receipt.recorded_at))
+            plan.state = scenario.state = action_state[body.action]
+            db.flush()
+            return receipt
+        return command(db, request, p, idempotency_key, f"plans.{id}.decisions",
+                       body.model_dump(mode="json"), 201, execute)
+
+    @route("GET", "/policies", PolicyPage)
+    def policies(db=Depends(database, scope="function"), p=Depends(read_principal)):
+        rows = db.scalars(select(PolicyRow).where(PolicyRow.tenant_id == tenant(p),
+                                                 PolicyRow.state == "PUBLISHED"))
+        return PolicyPage(items=[RuleSet.model_validate(row.payload) for row in rows])
+
+    def policy_wire(row):
+        return PolicyRecord(id=row.id, state=row.state, policy_hash=row.policy_hash,
+            policy=row.payload, authored_by=row.authored_by, reviewed_by=row.reviewed_by)
+
+    @route("GET", "/policies/{id}", PolicyRecord)
+    def policy_get(id: UUID, db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "manager", "tenant_admin")
+        return policy_wire(d.get(db, PolicyRow, id, tenant(p)))
+
+    @route("POST", "/policies/drafts", PolicyRecord, 201)
+    def draft(body: PolicyDraft, request: Request, idempotency_key: str = Header(alias="Idempotency-Key"),
+              db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "manager")
+        def execute():
+            row = PolicyRow(tenant_id=tenant(p), policy_hash=canonical_hash(body.policy), state="DRAFT",
+                payload=body.policy.model_dump(mode="json"), authored_by=p.subject,
+                reviewed_by=None, created_at=utcnow())
+            db.add(row)
+            db.flush()
+            return policy_wire(row)
+        return command(db, request, p, idempotency_key, "policies.draft", body.model_dump(mode="json"), 201, execute)
+
+    @route("POST", "/policies/{id}/publish", PolicyRecord, 201)
+    def publish(id: UUID, request: Request, idempotency_key: str = Header(alias="Idempotency-Key"),
+                db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "manager")
+        def execute():
+            row = d.get(db, PolicyRow, id, tenant(p), True)
+            if row.state != "DRAFT" or row.authored_by == p.subject:
+                raise AppError(409, "FOUR_EYES_REQUIRED", "A different manager must review the draft", id)
+            policy = RuleSet.model_validate({**row.payload, "authored_by": row.authored_by,
+                "approved_by": p.subject, "published_at": utcnow()})
+            row.payload, row.policy_hash = policy.model_dump(mode="json"), canonical_hash(policy)
+            row.reviewed_by, row.state = p.subject, "PUBLISHED"
+            return policy_wire(row)
+        return command(db, request, p, idempotency_key, f"policies.{id}.publish", {}, 201, execute)
+
+    @route("GET", "/metrics", MetricsPage)
+    def metrics(db=Depends(database, scope="function"), p=Depends(read_principal)):
+        rows = db.scalars(select(PlanRow).where(PlanRow.tenant_id == tenant(p), PlanRow.policy_name == "optimized")
+                          .order_by(PlanRow.created_at.desc()).limit(50))
+        return MetricsPage(items=[item for row in rows for item in row.payload.get("metrics", [])])
+
+    @route("GET", "/audit", AuditPage)
+    def audit_get(limit: int = Query(50, ge=1, le=100), cursor: str | None = None,
+                  db=Depends(database, scope="function"), p=Depends(principal)):
+        require(p, "auditor", "manager")
+        stmt = select(AuditRow).where(AuditRow.tenant_id == tenant(p))
+        if cursor:
+            stmt = stmt.where(AuditRow.id > cursor)
+        rows = list(db.scalars(stmt.order_by(AuditRow.id).limit(limit + 1)))
+        return AuditPage(items=[dict(id=row.id, occurred_at=d.aware(row.occurred_at), actor=row.actor,
+            action=row.action, resource_id=row.resource_id, outcome=row.outcome,
+            correlation_id=row.correlation_id, previous_hash=row.previous_hash,
+            event_hash=row.event_hash) for row in rows[:limit]],
+            next_cursor=rows[limit - 1].id if len(rows) > limit else None)
+
+    @route("GET", "/reports/{id}/export")
+    def export(id: UUID, request: Request, format: str = Query("json", pattern="^(json|csv|pdf)$"),
+               db=Depends(database, scope="function"), p=Depends(read_principal)):
+        plan = d.plan_wire(db, d.get(db, PlanRow, id, tenant(p)))
+        data = plan.model_dump(mode="json")
+        scenario = d.get(db, ScenarioRow, plan.scenario_id, tenant(p))
+        snapshot = d.snapshot_for(db, scenario)
+        data["source_provenance"] = snapshot.provenance.model_dump(mode="json")
+        data["event_as_of_utc"] = snapshot.as_of.isoformat()
+        data["model_scope_notice"] = "Synthetic conservative envelope; no aviation certification or external write"
+        audit(db, tenant(p), p.subject, "reports.export", id, "SUCCESS", request.state.correlation_id, format)
+        headers = {"Content-Disposition": f'attachment; filename="synthetic-plan-{id}.{format}"'}
+        if format == "json":
+            return JSONResponse(data, headers=headers)
+        if format == "csv":
+            buffer = io.StringIO()
+            raw_writer = csv.writer(buffer)
+            class SafeWriter:
+                def writerow(self, values):
+                    raw_writer.writerow(["\'" + str(v) if str(v).lstrip().startswith(("=", "+", "-", "@")) else v for v in values])
+            writer = SafeWriter()
+            writer.writerow(["SYNTHETIC", "TEAM_SYNTHETIC_UNVERIFIED", "No external write permission"])
+            writer.writerow(["snapshot_hash", data["plan"]["snapshot_hash"], "policy_hash", data["plan"]["policy_hash"]])
+            writer.writerow(["cargo_unit_id", "path_id", "arrival_at_utc", "weighted_delay_hours", "state"])
+            for row in data["plan"]["assignments"]:
+                values = [row["cargo_unit_id"], row["path_id"], row["arrival_at"], row["weighted_delay_hours"], data["state"]]
+                writer.writerow(["'" + value if str(value).lstrip().startswith(("=", "+", "-", "@")) else value for value in values])
+            writer.writerow([])
+            writer.writerow(["metric", "numerator", "denominator", "unit", "method", "UTC window start", "UTC window end"])
+            for m in data["plan"]["metrics"]:
+                writer.writerow([m["name"], m["numerator"], m["denominator"], m["unit"], m["metric_method_version"], m["window_start_utc"], m["window_end_utc"]])
+            return Response(buffer.getvalue(), media_type="text/csv", headers=headers)
+        # Minimal standards-compliant PDF text report, deliberately no untrusted rich markup.
+        lines = ["CargoPulse SYNTHETIC decision report", "TEAM_SYNTHETIC_UNVERIFIED - no external write",
+                 f"Plan: {id}", f"State: {plan.state}", f"Snapshot: {plan.plan.snapshot_hash}",
+                 f"Policy: {plan.plan.policy_hash}", f"Assigned whole ULDs: {len(plan.plan.assignments)}",
+                 f"Unassigned whole ULDs: {len(plan.plan.unassigned)}", "Model: synthetic conservative envelope"]
+        lines += [f"Source: {snapshot.provenance.source_id}; event as-of UTC: {snapshot.as_of.isoformat()}"]
+        for m in plan.plan.metrics:
+            lines += [f"{m.name}: numerator={m.numerator}; denominator={m.denominator}; {m.unit}",
+                      f"Method: {m.metric_method_version}; status: {m.status}; cohort: {m.cohort_id}",
+                      f"UTC window: {m.window_start_utc.isoformat()} to {m.window_end_utc.isoformat()}"]
+        return Response(build_pdf(lines), media_type="application/pdf", headers=headers)
+
+    @route("GET", "/health/live", Health)
+    def live():
+        return Health(status="ok", dependencies={"runtime": "ok"})
+
+    @route("GET", "/health/ready", Health)
+    def ready(response: Response, db=Depends(database, scope="function")):
+        dependencies = {}
+        try:
+            db.execute(text("SELECT 1"))
+            dependencies["postgresql" if db.bind.dialect.name == "postgresql" else "sqlite_development"] = "ok"
+        except Exception:
+            dependencies["database"] = "unavailable"
+        try:
+            import redis
+            redis.Redis.from_url(config.redis_url, socket_connect_timeout=1, socket_timeout=1).ping()
+            dependencies["redis_hint_broker"] = "ok"
+        except Exception:
+            dependencies["redis_hint_broker"] = "degraded_durable_database_polling"
+        try:
+            dependencies["private_object_store"] = app.state.objects.probe()
+        except Exception:
+            dependencies["private_object_store"] = "unavailable"
+        import importlib.util
+        for module in ("cargopulse_optimizer", "cargopulse_validation"):
+            dependencies[module] = "ok" if importlib.util.find_spec(module) else "unavailable"
+        required_ok = (dependencies.get("database") != "unavailable"
+                       and all(value != "unavailable" for value in dependencies.values()))
+        if not required_ok:
+            response.status_code = 503
+        return Health(status="ok" if required_ok else "unavailable", dependencies=dependencies)
+
+    return app
+
+
+def build_pdf(lines):
+    def escape(value):
+        return str(value).encode("ascii", "replace").decode().replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    chunks = [lines[index:index + 44] for index in range(0, len(lines), 44)] or [[]]
+    objects = [b"", b""]
+    page_ids = []
+    font_id = 3 + len(chunks) * 2
+    for chunk in chunks:
+        page_id = len(objects) + 1
+        page_ids.append(page_id)
+        objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 {font_id} 0 R >> >> /Contents {page_id + 1} 0 R >>".encode())
+        stream = ("BT /F1 9 Tf 35 575 Td 12 TL " + " ".join(f"({escape(line)}) Tj T*" for line in chunk) + " ET").encode()
+        objects.append(b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream")
+    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    objects[0] = b"<< /Type /Catalog /Pages 2 0 R >>"
+    objects[1] = ("<< /Type /Pages /Kids [" + " ".join(f"{i} 0 R" for i in page_ids) + f"] /Count {len(page_ids)} >>").encode()
+    output = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for index, obj in enumerate(objects, 1):
+        offsets.append(len(output))
+        output.extend(f"{index} 0 obj\n".encode() + obj + b"\nendobj\n")
+    xref = len(output)
+    output.extend(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode())
+    for offset in offsets[1:]:
+        output.extend(f"{offset:010d} 00000 n \n".encode())
+    output.extend(f"trailer << /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
+    return bytes(output)
+
+
+app = create_app()
