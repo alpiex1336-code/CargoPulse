@@ -26,11 +26,23 @@ registered production application. `OIDC_TENANT_ID` is a provisioned local UUID.
 No role/tenant grant is accepted from arbitrary token claims.
 
 ```sh
+python3 infra/production_preflight.py --from-environment
 docker compose -f compose.production.yaml config --quiet
 ```
 
-This checks configuration syntax only. It does not test TLS, secrets, images,
+The preflight must return exit 0 with `status: PASS` and
+`compose_structure_checked: true` before proceeding. It checks deployment inputs,
+reviewed connection options, immutable image references and the rendered service
+isolation. `--no-compose-render` is diagnostic only; `PASS_ENV_ONLY` is not a
+deployment gate. Use the same injected environment for the preflight and subsequent
+Compose commands; do not change its values between validation and deployment.
+The second command checks Compose syntax only. Neither proves DNS, actual TLS,
 provider credentials, network policy or service availability.
+
+Keep the preflight JSON as sanitized evidence. Never publish rendered Compose
+output or a populated environment file. New database connection query options
+or Redis TLS overrides require explicit review; authority must not be overridden
+through query parameters. See `docs/team-notes/D/production-preflight.md`.
 
 ## Migrations and initial authority
 
@@ -39,8 +51,15 @@ owner credential as `DATABASE_ADMIN_URL` only for the approved maintenance step:
 
 ```sh
 test -n "$DATABASE_ADMIN_URL"
+python3 infra/production_preflight.py --from-environment --maintenance
 docker compose -f compose.production.yaml --profile maintenance run --rm migrate
+unset DATABASE_ADMIN_URL
 ```
+
+Require a full preflight PASS before running the migration. The owner URL must use
+a distinct decoded role and target the same normalized host/port/database as the
+runtime URL. Remove it from the injected environment after maintenance; it must
+not be present when starting runtime services.
 
 Do not run `infra/bootstrap.py` in production. It is explicitly development-only.
 Provision a non-owner, non-BYPASSRLS app role. Grant schema USAGE and operational
@@ -69,6 +88,7 @@ is genuinely published can synthetic source/scenario evaluation proceed.
 Start only after migration/grant/policy prerequisites and release approval:
 
 ```sh
+python3 infra/production_preflight.py --from-environment
 docker compose -f compose.production.yaml up -d api worker web edge
 ```
 

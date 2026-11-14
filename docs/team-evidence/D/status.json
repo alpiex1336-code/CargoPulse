@@ -1,0 +1,58 @@
+{
+  "team": "D",
+  "base_sha": "08733f67d49394879f4438644c7ecd29a773f617",
+  "head_sha": null,
+  "core_job_ids": ["CP-C03", "CP-C02"],
+  "implemented_behavior": [
+    "infra/production_preflight.py: fail-closed static gate for production inputs and rendered compose structure; reports never contain supplied values",
+    "compose.production.yaml: edge gets read-only rootfs, tmpfs, cap_drop ALL + NET_BIND_SERVICE, no-new-privileges"
+  ],
+  "changed_owned_paths": [
+    "infra/production_preflight.py",
+    "compose.production.yaml",
+    "tests/release_qa/test_production_preflight.py",
+    "docs/team-notes/D/production-preflight.md",
+    "docs/team-evidence/D/2026-11-14-cp-c03-production-preflight.md",
+    "docs/team-evidence/D/status.json"
+  ],
+  "approved_contract_prs": [],
+  "commands_and_exit_codes": [
+    {"command": "uv run pytest tests/contracts", "exit": 0},
+    {"command": "uv run pytest tests/contracts tests/observability tests/release_qa (test DB configured)", "exit": 0},
+    {"command": "uv run pytest tests/release_qa/test_production_preflight.py", "exit": 0},
+    {"command": "CARGOPULSE_QA_WEB_URL=http://localhost:3214 uv run pytest tests/release_qa/test_live_web_boundaries.py", "exit": 0},
+    {"command": "uv run ruff check services packages scripts tests infra", "exit": 0},
+    {"command": "uv run python scripts/check_repository.py", "exit": 0}
+  ],
+  "actual_pass_fail_skip_counts": {
+    "baseline_lane_with_test_db": {"passed": 46, "failed": 0, "skipped": 3},
+    "new_preflight_tests": {"passed": 60, "failed": 0, "skipped": 0},
+    "lane_after_change": {"passed": 106, "failed": 0, "skipped": 3},
+    "live_web_boundaries_on_3214": {"passed": 3, "failed": 0, "skipped": 0}
+  },
+  "sanitized_evidence": [
+    "docs/team-evidence/D/2026-11-14-cp-c03-production-preflight.md"
+  ],
+  "independent_review": {
+    "reviewer": null,
+    "scope": "B to review platform/security controls per review_matrix; no named B reviewer supplied",
+    "result": "NOT_ASSESSED"
+  },
+  "external_inputs_missing": [
+    "A/CP-C01: approved platform, region, domain, CPU architecture, accounts and budget",
+    "A: reviewed EDGE_IMAGE (Caddy) selection and digest",
+    "A: reservation to edit docs/PRODUCTION_DEPLOYMENT.md (unlisted path) to add the preflight step",
+    "A/owner: GitHub repository access for Team D and plan/ruleset availability",
+    "A: supply-chain policy (registry, signing/provenance)",
+    "A/operations: RPO/RTO, recovery region, monitoring service, alert destination, named on-call owner, SLO",
+    "A/security authority: written assessment scope/authorization, budget and independent assessor"
+  ],
+  "next_nonblocked_implementation": "CP-C02: CI least privilege (checkout persist-credentials false) and a build-identity artifact recording image IDs/architecture per run; CP-C08: explicit event catalog and alert-rule definitions for existing metrics",
+  "acceptance": {
+    "merged": false,
+    "technically_verified": false,
+    "independently_accepted": false,
+    "customer_accepted": false,
+    "commercially_released": false
+  }
+}
