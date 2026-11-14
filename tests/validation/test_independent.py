@@ -6,6 +6,7 @@ from decimal import ROUND_CEILING, Decimal
 import pytest
 from cargopulse_contracts import (
     Assignment,
+    MetricValue,
     ScenarioSnapshot,
     SolutionPlan,
     SolverTelemetry,
@@ -32,6 +33,46 @@ def legal_plan(snapshot=None):
         / Decimal(3600)
     ).quantize(Decimal("0.000001"), rounding=ROUND_CEILING)
     weighted = (delay * unit.service_weight).quantize(Decimal("0.000001"), rounding=ROUND_CEILING)
+    metrics = [
+        MetricValue(
+            name=name,
+            value=value,
+            unit=measure,
+            numerator=value,
+            denominator="1",
+            cohort_id=snapshot.event_id,
+            window_start_utc=snapshot.as_of,
+            window_end_utc=snapshot.as_of + timedelta(hours=48),
+            event_as_of_utc=snapshot.as_of,
+            data_source_ids=[snapshot.provenance.source_id],
+            snapshot_hash=canonical_hash(snapshot),
+            policy_hash=canonical_hash(snapshot.policy),
+            baseline_policy_version="EARLIEST_FEASIBLE-v1; matched candidates and resources",
+            statistic=statistic,
+            status="COMPUTED",
+        )
+        for name, value, measure, statistic in [
+            (
+                "proposed_departure_48h_eligible_uld_rate",
+                "1",
+                "ratio",
+                "proposed_first_departure_within_48h_not_approved_capacity",
+            ),
+            (
+                "proposed_departure_48h_all_affected_uld_rate",
+                "1",
+                "ratio",
+                "proposed_first_departure_within_48h_not_approved_capacity",
+            ),
+            (
+                "weighted_delay_hours",
+                weighted,
+                "weighted_hours",
+                "proposed_assigned_cargo_weighted_hours",
+            ),
+            ("unassigned_uld_count", "0", "ULD", "explicit_escalated_whole_uld_count"),
+        ]
+    ]
     plan = SolutionPlan(
         snapshot_hash=canonical_hash(snapshot),
         policy_hash=canonical_hash(snapshot.policy),
@@ -61,7 +102,7 @@ def legal_plan(snapshot=None):
             )
         ],
         unassigned=[],
-        metrics=[],
+        metrics=metrics,
         independent_validation=ValidationResult(
             status="PASS",
             checked_gates=[],

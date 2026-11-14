@@ -1,4 +1,5 @@
 """Versioned ingestion boundary. No live credential or network capability exists."""
+
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -22,8 +23,9 @@ class IngestAdapter(Protocol):
 
 class SyntheticReferenceAdapter:
     def describe_source(self):
-        return SourceDescriptor("synthetic-reference-v1", "REFERENCE_IMPORT",
-                                "TEAM_SYNTHETIC_UNVERIFIED", True)
+        return SourceDescriptor(
+            "synthetic-reference-v1", "REFERENCE_IMPORT", "TEAM_SYNTHETIC_UNVERIFIED", True
+        )
 
     def normalise(self, raw):
         return ScenarioSnapshot.model_validate(raw)
@@ -31,12 +33,21 @@ class SyntheticReferenceAdapter:
 
 class OneRecordAdapter:
     """Disabled mapping skeleton, not an implementation of an authorised provider contract."""
+
     def describe_source(self):
-        return SourceDescriptor("one-record-unconfigured", "DISABLED_UNAUTHORISED",
-                                "LIVE_AUTHORISED", False, "3.3.0", "2.3.0")
+        return SourceDescriptor(
+            "one-record-unconfigured",
+            "DISABLED_UNAUTHORISED",
+            "LIVE_AUTHORISED",
+            False,
+            "3.3.0",
+            "2.3.0",
+        )
 
     def normalise(self, raw):
-        raise PermissionError("ONE Record adapter is disabled pending an authorised mapping contract")
+        raise PermissionError(
+            "ONE Record adapter is disabled pending an authorised mapping contract"
+        )
 
     def fetch_since(self, cursor=None):
         raise PermissionError("No live network adapter or credential is available")

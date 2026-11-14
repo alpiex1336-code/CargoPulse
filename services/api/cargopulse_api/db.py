@@ -1,13 +1,14 @@
 """Database transactions and tenant context. PostgreSQL is the authority."""
 
 from datetime import datetime, timezone
+from functools import lru_cache
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from . import runtime_tables  # noqa: F401
-from .tables import Base, Identity, Tenant
+from .tables import Base, Identity, PolicyRow, Tenant
 
 TENANT_A = "10000000-0000-4000-8000-000000000001"
 TENANT_B = "10000000-0000-4000-8000-000000000002"
@@ -40,7 +41,18 @@ def configure(settings):
         if ":memory:" in settings.database_url:
             opts["poolclass"] = StaticPool
     engine = create_engine(settings.database_url, **opts)
-    factory = sessionmaker(engine, expire_on_commit=False)
+    from .storage import PrivateObjects
+
+    factory = sessionmaker(
+        engine,
+        expire_on_commit=False,
+        info={
+            "objects": PrivateObjects(settings),
+            "max_pending_jobs": settings.max_pending_jobs,
+            "development_seed_allowed": settings.environment == "development"
+            and settings.development_auth,
+        },
+    )
     if settings.auto_create:
         if settings.environment != "development":
             raise RuntimeError("Schema auto-create is development-only; run Alembic")
@@ -71,11 +83,43 @@ def lock_tenant(db, tenant_id):
         )
 
 
+@lru_cache(maxsize=1)
+def development_policy():
+    from packages.domain_fixtures.generator import make_snapshot
+
+    return make_snapshot(1, as_of=datetime(2026, 11, 9, tzinfo=timezone.utc)).policy
+
+
 def seed_development(factory):
     with factory.begin() as db:
         for tenant in (TENANT_A, TENANT_B):
             if not db.get(Tenant, tenant):
                 db.add(Tenant(id=tenant, name="Synthetic " + tenant[-1], synthetic_only=True))
+        db.flush()
+        # Fixed code-owned development rules, never derived from an upload.
+        # Production has no automatic policy publication or development seed.
+        from cargopulse_contracts import canonical_hash
+
+        policy = development_policy()
+        for tenant in (TENANT_A, TENANT_B):
+            scope(db, tenant)
+            existing = db.scalar(
+                select(PolicyRow).where(
+                    PolicyRow.tenant_id == tenant, PolicyRow.policy_hash == canonical_hash(policy)
+                )
+            )
+            if not existing:
+                db.add(
+                    PolicyRow(
+                        tenant_id=tenant,
+                        policy_hash=canonical_hash(policy),
+                        state="PUBLISHED",
+                        payload=policy.model_dump(mode="json"),
+                        authored_by=policy.authored_by,
+                        reviewed_by=policy.approved_by,
+                        created_at=utcnow(),
+                    )
+                )
         db.flush()
         for name, (tenant, roles) in DEV_IDENTITIES.items():
             scope(db, tenant)

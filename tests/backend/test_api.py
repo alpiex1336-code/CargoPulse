@@ -28,14 +28,23 @@ def test_unauthenticated_is_problem(client):
 
 
 def test_development_cannot_forge_identity_or_tenant(client):
-    bad = client.post("/api/v1/auth/development", json={"identity_id": "admin"},
-                      headers={"Origin": "http://testserver"})
+    bad = client.post(
+        "/api/v1/auth/development",
+        json={"identity_id": "admin"},
+        headers={"Origin": "http://testserver"},
+    )
     assert bad.status_code == 403
     login(client, "controller")
     result = client.get("/api/v1/me")
     assert result.json()["roles"] == ["controller", "load_analyst"]
-    assert "HttpOnly" in client.post("/api/v1/auth/development", json={"identity_id": "controller"},
-                           headers={"Origin": "http://testserver"}).headers["set-cookie"]
+    assert (
+        "HttpOnly"
+        in client.post(
+            "/api/v1/auth/development",
+            json={"identity_id": "controller"},
+            headers={"Origin": "http://testserver"},
+        ).headers["set-cookie"]
+    )
 
 
 def test_csrf_origin_and_rbac_denials_survive_rollback(client):
@@ -68,7 +77,9 @@ def test_revocation_and_expiry(client):
 def test_import_commit_idempotency_and_immutable_snapshot(client):
     record, snapshot = scenario(client)
     assert record["snapshot"] == snapshot
-    same = post(client, "/scenarios", {"source_snapshot_id": record["snapshot"]["event_id"]}, key="scenario")
+    same = post(
+        client, "/scenarios", {"source_snapshot_id": record["snapshot"]["event_id"]}, key="scenario"
+    )
     assert same.status_code == 422  # Invalid UUID fails schema before command.
     with client.app.state.factory() as db:
         assert len(list(db.scalars(select(SnapshotRow)))) == 1
@@ -81,9 +92,14 @@ def test_cross_tenant_guards_every_domain_id(client):
     job = post(client, f"/scenarios/{record['id']}/solve", {}, key="solve", etag=record["etag"])
     assert job.status_code == 202, job.text
     login(client, "controller-b")
-    for path in (f"/scenarios/{record['id']}", f"/scenarios/{record['id']}/candidates",
-                 f"/scenarios/{record['id']}/urgency", f"/jobs/{job.json()['id']}",
-                 f"/plans/{uuid4()}", f"/reports/{uuid4()}/export"):
+    for path in (
+        f"/scenarios/{record['id']}",
+        f"/scenarios/{record['id']}/candidates",
+        f"/scenarios/{record['id']}/urgency",
+        f"/jobs/{job.json()['id']}",
+        f"/plans/{uuid4()}",
+        f"/reports/{uuid4()}/export",
+    ):
         assert client.get("/api/v1" + path).status_code == 404, path
     assert client.get("/api/v1/events").json()["items"] == []
 
@@ -148,15 +164,25 @@ def test_csv_bounded_schema_and_formula(client):
     out = io.StringIO()
     writer = csv.DictWriter(out, fieldnames=units[0].keys())
     writer.writeheader()
-    unit = {k: json.dumps(v) if isinstance(v, (dict, list, bool)) else v for k, v in units[0].items()}
+    unit = {
+        k: json.dumps(v) if isinstance(v, (dict, list, bool)) else v for k, v in units[0].items()
+    }
     writer.writerow(unit)
-    response = client.post("/api/v1/imports/upload-csv", files={"file": ("cargo.csv", out.getvalue(), "text/csv")},
-        data={"metadata": json.dumps(snapshot)}, headers={"Idempotency-Key": "csv"})
+    response = client.post(
+        "/api/v1/imports/upload-csv",
+        files={"file": ("cargo.csv", out.getvalue(), "text/csv")},
+        data={"metadata": json.dumps(snapshot)},
+        headers={"Idempotency-Key": "csv"},
+    )
     # Other permissions refer to removed rows and canonical cross-references reject them.
     assert response.status_code == 422
     bad = "id\n=WEBSERVICE(evil)\n"
-    response = client.post("/api/v1/imports/upload-csv", files={"file": ("cargo.csv", bad, "text/csv")},
-        data={"metadata": "{}"}, headers={"Idempotency-Key": "csv2"})
+    response = client.post(
+        "/api/v1/imports/upload-csv",
+        files={"file": ("cargo.csv", bad, "text/csv")},
+        data={"metadata": "{}"},
+        headers={"Idempotency-Key": "csv2"},
+    )
     assert response.status_code == 422
     assert "unsafe formula" in response.json()["detail"]
 
@@ -176,12 +202,17 @@ def test_policy_self_review_denied(client):
 
 
 def test_body_limit_and_validation_problem(client):
-    response = client.post("/api/v1/imports/validate", content=b"x", headers={"Content-Length": "9000000"})
+    response = client.post(
+        "/api/v1/imports/validate", content=b"x", headers={"Content-Length": "9000000"}
+    )
     assert response.status_code == 413
     assert client.get("/api/v1/health/live").json()["status"] == "ok"
     ready = client.get("/api/v1/health/ready")
     assert ready.json()["dependencies"]["private_object_store"] == "ok"
-    assert ready.status_code in (200, 503)  # Missing solver module fails readiness in isolated fast runs.
+    assert ready.status_code in (
+        200,
+        503,
+    )  # Missing solver module fails readiness in isolated fast runs.
 
 
 def test_different_manager_review_and_publish(client):
@@ -202,10 +233,44 @@ def test_different_manager_review_and_publish(client):
 
 def test_disabled_connector_never_fetches():
     from cargopulse_api.connectors import OneRecordAdapter
+
     adapter = OneRecordAdapter()
     assert adapter.describe_source().enabled is False
     with pytest.raises(PermissionError):
         adapter.fetch_since()
+
+
+def test_pending_solve_quota_is_per_tenant_and_idempotent(client):
+    login(client)
+    client.app.state.factory.kw["info"]["max_pending_jobs"] = 1
+    scenarios = []
+    for index in range(2):
+        snapshot = client.get("/api/v1/fixtures/recover").json()
+        snapshot["event_id"] = f"quota-event-{index}"
+        batch = post(client, "/imports/validate", {"snapshot": snapshot}, f"quota-import-{index}")
+        assert batch.status_code == 202
+        receipt = post(client, f"/imports/{batch.json()['id']}/commit", key=f"quota-commit-{index}")
+        record = post(
+            client,
+            "/scenarios",
+            {"source_snapshot_id": receipt.json()["snapshot_id"]},
+            f"quota-scenario-{index}",
+        )
+        assert record.status_code == 201
+        scenarios.append(record.json())
+    first = post(
+        client, f"/scenarios/{scenarios[0]['id']}/solve", {}, "quota-first", scenarios[0]["etag"]
+    )
+    assert first.status_code == 202
+    retry = post(
+        client, f"/scenarios/{scenarios[0]['id']}/solve", {}, "quota-first", scenarios[0]["etag"]
+    )
+    assert retry.status_code == 202 and retry.json()["id"] == first.json()["id"]
+    excess = post(
+        client, f"/scenarios/{scenarios[1]['id']}/solve", {}, "quota-second", scenarios[1]["etag"]
+    )
+    assert excess.status_code == 429 and excess.json()["code"] == "RATE_LIMITED"
+    assert excess.headers["retry-after"] == "30"
 
 
 def test_controlled_csv_positive_preview_and_private_object(client):
@@ -216,14 +281,21 @@ def test_controlled_csv_positive_preview_and_private_object(client):
     writer = csv.DictWriter(out, fieldnames=units[0].keys())
     writer.writeheader()
     for unit in units:
-        writer.writerow({k: json.dumps(v) if isinstance(v, (dict, list, bool)) else v for k, v in unit.items()})
-    response = client.post("/api/v1/imports/upload-csv", files={"file": ("cargo.csv", out.getvalue(), "text/csv")},
-        data={"metadata": json.dumps(snapshot)}, headers={"Idempotency-Key": "valid-csv"})
+        writer.writerow(
+            {k: json.dumps(v) if isinstance(v, (dict, list, bool)) else v for k, v in unit.items()}
+        )
+    response = client.post(
+        "/api/v1/imports/upload-csv",
+        files={"file": ("cargo.csv", out.getvalue(), "text/csv")},
+        data={"metadata": json.dumps(snapshot)},
+        headers={"Idempotency-Key": "valid-csv"},
+    )
     assert response.status_code == 202, response.text
     assert response.json()["status"] == "READY"
     from pathlib import Path
 
     from cargopulse_api.tables import ImportBatch
+
     with client.app.state.factory() as db:
         row = db.scalar(select(ImportBatch))
         artifact = Path(client.app.state.settings.object_root) / row.object_key
@@ -236,4 +308,7 @@ def test_unknown_arc_is_visible_without_blocking_other_candidates(client):
     snapshot["route_permissions"][0]["cold_chain"]["state"] = "UNKNOWN"
     response = post(client, "/imports/validate", {"snapshot": snapshot})
     assert response.status_code == 202 and response.json()["status"] == "READY"
-    assert any(x["code"] == "UNVERIFIED_EVIDENCE" and not x["blocking"] for x in response.json()["quality_issues"])
+    assert any(
+        x["code"] == "UNVERIFIED_EVIDENCE" and not x["blocking"]
+        for x in response.json()["quality_issues"]
+    )

@@ -21,6 +21,8 @@ from cargopulse_contracts import (
 )
 from pydantic import ValidationError
 
+from .metrics import validate_metrics
+
 QUANTUM = Decimal("0.000001")
 
 
@@ -394,4 +396,5 @@ def validate_solution_independently(
     for wid, count in handling_usage.items():
         if count > windows[wid].capacity_units:
             fail("G", "HANDLING_CAPACITY_EXCEEDED", wid, "Ground handling throughput exceeded")
+    errors.extend(validate_metrics(source, proposal))
     return result()
