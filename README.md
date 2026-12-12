@@ -13,6 +13,14 @@ Protect sandbox is available; operational Protect execution remains disabled.
 Public L1 release remains **blocked pending acceptance**; local operation and source
 publication do not establish airline approval or production readiness.
 
+## See a recovery decision
+
+![CargoPulse Recover plan comparison and decision review on synthetic data](apps/web/evidence/recover-plan-1440.png)
+
+Reproduce the walkthrough locally: open **Recover**, choose a reference disruption, select **Start demo scenario**, and run the solver. Compare the suggested recovery plan with a reference policy, then open the decision sheet to see what an operator would review before recording a decision. The app checks proposed assignments separately from the optimiser.
+
+[Run the demo locally](#run-locally) · [Read the verification evidence and its limits](#verification-and-release-status)
+
 ## What is in this version
 
 - **Recover** (`/operations`): generate a seeded Hong Kong hub disruption or import
